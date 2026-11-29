@@ -168,7 +168,7 @@ App: Post Pilot (Business type). Product: **Facebook Login for Business**, or Fa
 
 ### Screencast script (connect → compose → publish), about 3 minutes, English captions
 
-1. Open https://postpilot.rupantorsoft.com/login and log in with the test user (provide credentials in the review notes).
+1. Open https://rupantorsoft.com/saas/postpilot/login/ and log in with the test user (provide credentials in the review notes).
 2. Onboarding greets the user by name. Click **"চলুন শুরু করি"**, then **"Facebook পেজ কানেক্ট করুন"**. Caption: *"User starts Facebook Login."*
 3. Show the Facebook Login dialog listing the three permissions, then continue. Caption: *"We request pages_show_list, pages_read_engagement, pages_manage_posts."*
 4. Back in Post Pilot, the Page picker lists the user's Pages (`pages_show_list`). Tick the test Page and click **"বেছে নেওয়া পেজ কানেক্ট করুন"**.
