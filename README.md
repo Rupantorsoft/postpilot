@@ -1,36 +1,190 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Post Pilot
 
-## Getting Started
+AI social media autopilot for Bangladeshi small businesses, F-commerce sellers and creators. Live at **https://postpilot.rupantorsoft.com**. Marketing site and signup: https://rupantorsoft.com/saas/postpilot.
 
-First, run the development server:
+**Phase 1** (this repo today) covers:
+
+- Auth: email and password, Google, password reset, and the marketing-site implicit-flow callback.
+- Workspaces with RLS.
+- Facebook Page connection through the official Meta Graph API.
+- Composer, calendar, and a cron publisher.
+- Settings, including account deletion.
+- Onboarding and the dashboard shell.
+
+Later phases are listed in [DECISIONS.md](DECISIONS.md#designed-for-later-phases).
+
+Stack: Next.js 16 (App Router, TypeScript strict), Tailwind CSS 4, Supabase (`@supabase/ssr`, Postgres, Storage), Zod, Vitest, PGlite (in-process Postgres for RLS tests), Playwright. Deployed on Vercel.
+
+---
+
+## Local setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+cp .env.example .env.local    # then fill in the blanks (see below)
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | What it is |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public project URL and publishable key. Already filled in `.env.example`. |
+| `SUPABASE_SECRET_KEY` | Secret (service-role) key. Server only, **never commit it**. Supabase → Project Settings → API Keys. |
+| `META_APP_ID` / `META_APP_SECRET` | From the Meta app dashboard. The secret is also used to verify `signed_request`. |
+| `META_GRAPH_VERSION` | e.g. `v23.0`. |
+| `TOKEN_ENCRYPTION_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Encrypts Page tokens (AES-256-GCM). **If you lose or rotate it, every stored Page token becomes unreadable and each Page must be reconnected.** |
+| `CRON_SECRET` | Long random string (`openssl rand -hex 32`). Vercel Cron sends it as `Authorization: Bearer …`. |
+| `NEXT_PUBLIC_APP_URL` | `https://postpilot.rupantorsoft.com` in production, `http://localhost:3000` locally. Used to build the Facebook OAuth redirect URI. |
+| `META_GRAPH_BASE_URL` / `META_OAUTH_DIALOG_BASE_URL` | Optional. Only set by the e2e tests, to point at the mock Graph server. |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To test Facebook Login locally, add `http://localhost:3000/api/meta/callback` to the Meta app's **Valid OAuth Redirect URIs** (development mode only).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Command | What it does |
+| --- | --- |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Generates route types, then runs `tsc --noEmit` |
+| `npm test` | Vitest: unit tests, plus RLS and publisher-claim tests that apply the real migrations to in-process Postgres (PGlite). No Docker needed. |
+| `npm run test:e2e` | Playwright against a local Supabase and a mock Graph API. See below. |
+| `npm run build` | Production build |
 
-To learn more about Next.js, take a look at the following resources:
+### Running e2e locally
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+This needs Docker and the Supabase CLI. The Supabase images take several GB of disk.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta,mailpit
+node e2e/supabase-env.mjs > .env.e2e && set -a && . ./.env.e2e && set +a
+npm run build && npm run test:e2e
+supabase stop
+```
 
-## Deploy on Vercel
+CI (`.github/workflows/ci.yml`) runs two jobs:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- lint, typecheck, unit/RLS tests and build;
+- the e2e flow, from login through onboarding, connect, compose and schedule, to cron publishing and the status update.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## Database migrations
+
+Migrations live in `supabase/migrations`:
+
+- `20261129000001_init.sql`:
+  - Tables: profiles, workspaces, members, social_accounts, posts, audit_log, data_deletion_requests.
+  - RLS on every table, plus column grants (the token column is never granted to users).
+  - A guard trigger on posts.
+  - A signup trigger, plus a **backfill for users who already signed up** on rupantorsoft.com.
+- `20261129000002_publisher_and_storage.sql`:
+  - `claim_due_posts` (`FOR UPDATE SKIP LOCKED`) and `release_stuck_posts`.
+  - The private `post-media` bucket and its policies.
+
+When the first migration was written, none of these tables existed in the live project. Every statement is idempotent anyway, and the auth trigger has a Post Pilot-specific name (`postpilot_on_auth_user_created`).
+
+Apply them to the hosted project with either option:
+
+```bash
+supabase link --project-ref byekvckxvsqsxpsiefzl   # asks for the DB password
+supabase db push
+```
+
+Or paste each file, in order, into Supabase → SQL Editor.
+
+Before you push, check for other triggers on `auth.users`: run `select tgname from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal;`. Ours is additive, but any other trigger should be understood first.
+
+---
+
+## Deploying to Vercel
+
+1. Import `Rupantorsoft/postpilot` in Vercel (framework: Next.js).
+2. Add every variable from `.env.example` to the Production environment. Mark `SUPABASE_SECRET_KEY`, `META_APP_SECRET`, `TOKEN_ENCRYPTION_KEY` and `CRON_SECRET` as **Sensitive**.
+3. `vercel.json` registers the cron `* * * * *` → `/api/cron/publish`. **Running a cron every minute needs a Vercel Pro plan.** On Hobby, crons run at most once a day. The alternative is calling the endpoint every minute from an external scheduler (for example cron-job.org or a GitHub Actions schedule) with the `Authorization: Bearer $CRON_SECRET` header.
+4. Domain: add `postpilot.rupantorsoft.com` under Project → Domains.
+
+### DNS
+
+At the DNS provider for `rupantorsoft.com`:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| CNAME | `postpilot` | `cname.vercel-dns.com` |
+
+The marketing site (`rupantorsoft.com`, GitHub Pages) is unaffected.
+
+---
+
+## Supabase dashboard checklist
+
+- [ ] **Authentication → URL Configuration → Site URL** = `https://postpilot.rupantorsoft.com`
+- [ ] **Redirect URLs** include:
+  - `https://postpilot.rupantorsoft.com/auth/callback`
+  - `https://postpilot.rupantorsoft.com/auth/callback?next=*` (password reset)
+  - `http://localhost:3000/auth/callback` (local development)
+- [ ] **Providers → Google** enabled. Set the client ID and secret from Google Cloud. In Google Cloud, the authorised redirect URI is `https://byekvckxvsqsxpsiefzl.supabase.co/auth/v1/callback`.
+- [ ] **Email → SMTP Settings**: a custom SMTP server is configured, because the built-in sender is heavily rate-limited. Use for example Resend, Amazon SES, Brevo or Zoho, sending from `no-reply@rupantorsoft.com` with SPF and DKIM on the domain.
+- [ ] **Email Templates** in Bangla: Confirm signup, Reset password, Magic link, Change email. Keep `{{ .ConfirmationURL }}` in each. Suggested subjects:
+  - Confirm signup: "Post Pilot — আপনার ইমেইল নিশ্চিত করুন"
+  - Reset password: "Post Pilot — পাসওয়ার্ড রিসেট করুন"
+- [ ] **Migrations applied** (see above). Then check that **Storage** has a private `post-media` bucket.
+- [ ] **API keys**: the secret key exists only in Vercel environment variables.
+- [ ] Optional: **Auth → Rate limits** and **Attack protection** (CAPTCHA, leaked-password protection).
+
+---
+
+## Meta App Review checklist
+
+App: Post Pilot (Business type). Product: **Facebook Login for Business**, or Facebook Login.
+
+### Basic settings
+- [ ] App domains: `rupantorsoft.com`, `postpilot.rupantorsoft.com`
+- [ ] **Privacy Policy URL**: https://rupantorsoft.com/privacy
+- [ ] **User data deletion**: choose "Data deletion instructions URL" = https://rupantorsoft.com/data-deletion, **or** "Data deletion callback URL" = `https://postpilot.rupantorsoft.com/api/meta/data-deletion`. The callback is implemented and returns `{ url, confirmation_code }`. Its status page is `/deletion-status?code=…`.
+- [ ] Terms of Service URL (if one exists on the site), app icon (1024×1024), category: Business and Pages.
+- [ ] Business verification for Rupantorsoft is complete.
+
+### Facebook Login settings
+- [ ] Valid OAuth Redirect URIs: `https://postpilot.rupantorsoft.com/api/meta/callback`
+- [ ] **Deauthorize callback URL**: `https://postpilot.rupantorsoft.com/api/meta/deauthorize`
+- [ ] Enforce HTTPS, Strict Mode on, client OAuth login **off**, web OAuth login on.
+
+### Permissions and justification text
+
+| Permission | Justification (paste into App Review) |
+| --- | --- |
+| `pages_show_list` | Post Pilot lets a Page admin choose which of their Facebook Pages to connect. We call `/me/accounts` once, right after login, only to show the list of Pages the user manages so they can pick the ones Post Pilot should post to. |
+| `pages_manage_posts` | The core feature. The user writes a post (or approves an AI draft), picks a date and time, and Post Pilot publishes it to the chosen Page at that time through `/{page-id}/feed` or `/{page-id}/photos`. It can also add the user's optional first comment. Nothing is published unless the user explicitly scheduled or approved it in our app. |
+| `pages_read_engagement` | Needed to read the Page's own posts and basic engagement, so Post Pilot can show results and, in the Brand DNA feature, learn the Page's tone and best posting times from its existing posts. We only read data of Pages the user connected. |
+
+### Screencast script (connect → compose → publish), about 3 minutes, English captions
+
+1. Open https://postpilot.rupantorsoft.com/login and log in with the test user (provide credentials in the review notes).
+2. Onboarding greets the user by name. Click **"চলুন শুরু করি"**, then **"Facebook পেজ কানেক্ট করুন"**. Caption: *"User starts Facebook Login."*
+3. Show the Facebook Login dialog listing the three permissions, then continue. Caption: *"We request pages_show_list, pages_read_engagement, pages_manage_posts."*
+4. Back in Post Pilot, the Page picker lists the user's Pages (`pages_show_list`). Tick the test Page and click **"বেছে নেওয়া পেজ কানেক্ট করুন"**.
+5. Go to **কম্পোজ**, type a caption, attach an image, add a first comment, and choose a time a couple of minutes ahead (shown as BST). Click **"শিডিউল করুন"**. Caption: *"The user schedules the post; nothing is posted without this action."*
+6. Show the calendar with the post marked **"শিডিউলড"**.
+7. Wait until the scheduled time, or schedule with "এখনই পাবলিশ করুন". Refresh: the status changes to **"পাবলিশড"** (`pages_manage_posts`).
+8. Open the Facebook Page in another tab and show the published post with the first comment.
+9. Go to **পেজসমূহ → ডিসকানেক্ট** to show the user can remove the connection. Then show **সেটিংস → অ্যাকাউন্ট → অ্যাকাউন্ট মুছে ফেলুন**.
+10. Optional, for `pages_read_engagement`: show the dashboard counts. Once Brand DNA ships, show the analysis screen.
+
+---
+
+## Project layout
+
+```
+src/app/login, auth/*         auth pages + /auth/callback (hash + PKCE), /auth/continue router
+src/app/(app)/*               signed-in app: dashboard, compose, calendar, pages, settings, chat
+src/app/onboarding            onboarding steps
+src/app/api/meta/*            connect, callback, deauthorize, data-deletion
+src/app/api/cron/publish      publisher (Vercel Cron)
+src/lib/auth                  hash parser, Bangla error mapping, route rules
+src/lib/meta                  Graph client, signed_request, OAuth cookies, deletion helpers
+src/lib/publisher             publisher core (pure, tested) + Supabase wiring
+src/lib/crypto.ts             AES-256-GCM token encryption
+src/lib/time.ts               BST helpers, Bengali digits
+src/proxy.ts                  session refresh + route protection (Next 16 "proxy" = middleware)
+supabase/migrations           SQL migrations
+tests/unit, tests/db          Vitest (db tests use PGlite + a Supabase shim)
+e2e/                          Playwright + mock Graph API server
+```

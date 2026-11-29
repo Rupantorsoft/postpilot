@@ -1,0 +1,73 @@
+# Decisions
+
+These are choices made while building Phase 1 autonomously. Each one can be revisited.
+
+## Framework and tooling
+- **Next.js 16.4, without Cache Components.** `create-next-app` now turns on `cacheComponents` and `partialPrefetching`. Almost every Post Pilot screen is per-user and read at request time. Under Cache Components, every cookie read would need its own `<Suspense>` boundary, and that would make the code harder to follow for little gain. We use classic dynamic rendering instead, and can opt in later.
+- **`src/proxy.ts`, not `middleware.ts`.** Next 16 renamed Middleware to Proxy. The proxy only refreshes the Supabase session and redirects visitors who aren't signed in. Real authorization happens again in each page or action (`requireUser` / `requireWorkspace`) and in RLS.
+- **Public routes:** `/login`, `/auth/*`, `/api/meta/*`, `/api/cron/*` and `/deletion-status`.
+  - The cron endpoint uses its own secret.
+  - `/deletion-status` has to be public because Meta links to it.
+  - `/api/meta/connect` and `/api/meta/callback` check the user themselves.
+- **Tailwind 4.** It configures through CSS, so the tokens from the marketing site's `tailwind.config.js` and `src/styles.css` were moved into `@theme` and `@utility` blocks in `globals.css`. The class names stay the same (`btn-primary`, `card`, `form-field` and so on).
+- **RLS tests use PGlite** (WASM Postgres in-process) with a small Supabase shim: roles, `auth.users`, `auth.uid()`, storage tables. They apply the real migrations, so `npm test` covers RLS without Docker. The full Supabase stack (GoTrue, PostgREST, Storage) is exercised by the Playwright job in CI.
+
+## Auth
+- **Callback design.**
+  - `/auth/callback` is a page.
+  - With `?code=` (PKCE), it redirects to `/auth/callback/exchange`. That is a route handler, because only route handlers and actions can set cookies.
+  - With no query, a client component reads `#access_token`, calls `setSession`, and strips the hash with `history.replaceState`.
+  - Both paths end at `/auth/continue`, which sends the user to `?next=` (same-origin only), to `/onboarding` if they have no Page yet, or to `/dashboard`.
+- **Recovery fragments** (`type=recovery`) go to `/auth/reset/update`.
+- **After a password reset**, the user is signed out and sent to `/login?reset=1`, so they confirm the new password straight away.
+- **Login inside this app uses the browser client with PKCE**, the `@supabase/ssr` default. Only the marketing site uses the implicit flow.
+
+## Data model
+- **A user gets exactly one workspace in Phase 1** (the first they belong to, their own first). The schema and RLS already support several workspaces and the roles owner, editor and approver. There's no team invite UI yet.
+- **The Page token column is protected with column-level grants.** `encrypted_page_token` stays in `social_accounts` as the spec asks. Users can't `select *` on that table, so the app always lists columns explicitly, via `PAGE_COLUMNS`.
+- **Inserts and updates on `social_accounts` go through the service role**, after the server checks the user's membership. Users can only read (without the token column) and delete (disconnect).
+- **The `posts_guard` trigger:**
+  - Users can only set the statuses `draft`, `approved`, `scheduled` and `cancelled`.
+  - They can't touch the fields the publisher writes.
+  - Posts that are publishing or published are frozen.
+  - Scheduling stamps `approved_by` / `approved_at`, and `claim_due_posts` requires that stamp. So a row that never went through a user action can never be published.
+- **Statuses:**
+  - `approved` means approved but not yet scheduled. Bulk approve arrives in Phase 3.
+  - Only `scheduled` posts are claimed.
+  - "এখনই পাবলিশ করুন" sets `scheduled_at = now()`, so the post goes out on the next cron tick.
+- **Retries:** up to 3 attempts, 1 minute then 4 minutes apart. Only transient and rate-limit errors are retried. Expired tokens, missing permissions and invalid requests fail straight away with a Bangla message.
+- **Stuck posts:** if a post is still `publishing` after 10 minutes, it's marked **failed**, not retried. We can't know whether Facebook accepted it, and a double post is worse than asking the user to check.
+- **A first comment that fails doesn't fail the post.** The post stays `published`, with a note in `last_error`.
+- **Photo posts:** for `/photos`, Facebook downloads the image from a 1-hour signed URL to the private bucket. Media is stored as `[{ path, type, mime }]`, and Phase 1 uses at most one image.
+- **The `data_deletion_requests` table** backs the Meta deletion status page. Only the service role can access it.
+- **Existing users get a backfill.** People who signed up on the marketing site before the migration ran get a profile and workspace when it's applied.
+
+## Facebook
+- **OAuth state is random, bound to the user and workspace, and stored in an encrypted httpOnly cookie** (AES-GCM, purpose-bound AAD), valid for 10 minutes. The callback compares it in constant time.
+- **The long-lived user token is never stored in the database.** It lives for 15 minutes in an encrypted httpOnly cookie, only so the Page picker can work. Page tokens are fetched again server-side when the user saves; the browser only ever sees Page id, name and picture. Page tokens obtained from a long-lived user token don't expire.
+- **Disconnect** deletes the account row. That cascades to its posts, and the server also removes their images. **Deauthorize and data-deletion callbacks** delete every connection made by that Facebook user, across workspaces.
+- **"Token health"** is a manual "টোকেন যাচাই করুন" button. The publisher also flags `token_status = 'expired'` when it gets error 190. The UI then shows "আবার কানেক্ট করুন" on the dashboard, Pages, settings and failed post cards.
+- **Graph base URLs are configurable** (`META_GRAPH_BASE_URL`, `META_OAUTH_DIALOG_BASE_URL`), so e2e tests can use the mock server in `e2e/mock-graph.mjs`.
+
+## UI
+- **The week starts on Saturday**, as is usual in Bangladesh. All times are shown in Asia/Dhaka with a "BST" suffix and Bengali digits (`Intl` `bn-BD` plus a digit mapper).
+- **The profile timezone is stored** (default `Asia/Dhaka`). In Phase 1, scheduling and display are always in BST, because the product targets Bangladesh. The settings page says so.
+- **Character counter:** the spec only asks for a count, so the composer caps captions at 5,000 characters. Facebook allows about 63k; the database constraint allows that much.
+- **Account deletion:**
+  1. Remove the storage files of the user's own workspaces.
+  2. Write an anonymous `account.delete` entry to the audit log.
+  3. Call `auth.admin.deleteUser`; every table cascades from `auth.users`.
+  4. Sign out locally and redirect to `/login?deleted=1`, which shows the Bangla confirmation.
+
+## Designed for later phases
+- **Phase 2 (Brand DNA):** `pages_read_engagement` is already requested. Planned: a `brand_profiles` table (workspace_id, social_account_id, tone, language_mix, topics, best_times jsonb, edited_by), filled by a job that reads `/{page}/posts` and insights. The onboarding step "AI আপনার Brand DNA শিখছে…" is already in place.
+- **Phase 3 (AI generation and chat):**
+  - Posts already support `approved` (for bulk approve), `created_by`, and media as a JSON list.
+  - Planned tables: `campaigns` (and `posts.campaign_id`), plus `chat_threads` / `chat_messages`.
+  - The chat tools `create_campaign`, `edit_post`, `reschedule` and `approve` will reuse the server actions in `src/app/(app)/compose/actions.ts`, refactored into a service layer.
+  - The `/chat` placeholder exists.
+- **Phase 4 (billing in BDT):** planned `plans`, `subscriptions` and `usage_events` tables. The publisher's claim step is the natural place to enforce quotas.
+- **Phase 5 (analytics):** store insights snapshots per `fb_post_id`. That column is already saved.
+
+## Environment notes
+- **CI runs e2e against a local Supabase** (`supabase start`) with mocked Graph. Locally, the Supabase Docker images filled the disk during development, so e2e was not run on this machine.

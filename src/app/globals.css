@@ -1,26 +1,99 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Design tokens mirror rupantorsoft.com (tailwind.config.js + src/styles.css). */
+@theme {
+  --font-sans: var(--font-hind), "Hind Siliguri", system-ui, sans-serif;
+  --font-display: var(--font-space), var(--font-hind), "Space Grotesk", sans-serif;
+
+  --color-ink-950: #060b18;
+  --color-ink-900: #0a1224;
+  --color-ink-800: #111b33;
+  --color-ink-700: #1b2847;
+
+  --color-brand-50: #ecfcff;
+  --color-brand-100: #cff7fe;
+  --color-brand-200: #a5effc;
+  --color-brand-300: #67e3f9;
+  --color-brand-400: #22cdf0;
+  --color-brand-500: #13b4d6;
+  --color-brand-600: #0b8fb4;
+  --color-brand-700: #0f7292;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-ink-950 font-sans text-slate-300 antialiased selection:bg-brand-400 selection:text-ink-950;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-400;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility container-page {
+  @apply mx-auto max-w-6xl px-5;
+}
+@utility eyebrow {
+  @apply mb-3 font-display text-sm font-bold tracking-[0.2em] text-brand-400 uppercase;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-primary {
+  @apply btn bg-brand-400 px-5 py-2.5 text-ink-950 hover:-translate-y-px hover:bg-brand-300 hover:shadow-[0_10px_30px_-8px_rgba(34,205,240,0.6)];
+}
+@utility btn-ghost {
+  @apply btn border border-white/15 px-5 py-2.5 font-medium text-white hover:border-brand-400/60 hover:bg-white/5;
+}
+@utility btn-danger {
+  @apply btn border border-rose-400/40 bg-rose-500/10 px-5 py-2.5 font-medium text-rose-200 hover:bg-rose-500/20;
+}
+@utility btn-sm {
+  @apply px-3.5 py-1.5 text-sm;
+}
+@utility card {
+  @apply rounded-2xl border border-white/10 bg-gradient-to-b from-white/5 to-white/[0.02] p-6;
+}
+@utility card-title {
+  @apply mb-2 text-lg font-semibold text-white;
+}
+@utility form-label {
+  @apply mb-2 block text-sm font-medium text-slate-300;
+}
+@utility form-field {
+  @apply w-full rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3 text-white transition placeholder:text-slate-500 focus:border-brand-400 focus:bg-brand-400/5 focus:outline-none;
+}
+@utility form-hint {
+  @apply mt-1.5 text-xs text-slate-500;
+}
+@utility notice-success {
+  @apply rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200;
+}
+@utility notice-error {
+  @apply rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200;
+}
+@utility notice-info {
+  @apply rounded-xl border border-brand-400/30 bg-brand-400/10 px-4 py-3 text-sm text-brand-100;
+}
+@utility bg-grid {
+  background-image:
+    linear-gradient(rgba(34, 205, 240, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 205, 240, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+@utility bg-glow {
+  background: radial-gradient(circle, rgba(34, 205, 240, 0.35), transparent 65%);
+  filter: blur(40px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
