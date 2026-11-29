@@ -18,6 +18,7 @@ const env = {
   TOKEN_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
   CRON_SECRET: randomBytes(24).toString("hex"),
   NEXT_PUBLIC_APP_URL: "http://localhost:3100",
+  NEXT_PUBLIC_LOGIN_URL: "/login",
 };
 for (const [k, v] of Object.entries(env)) {
   if (!v) throw new Error(`Missing ${k} from supabase status`);

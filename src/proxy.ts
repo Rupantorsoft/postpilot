@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
-import { isPublicPath } from "@/lib/auth/routes";
+import { buildExternalLoginUrl, isInAppLogin, isPublicPath } from "@/lib/auth/routes";
 
 /**
  * Refreshes the Supabase session cookie on every request and keeps
@@ -36,10 +36,14 @@ export async function proxy(request: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
+    const next = pathname !== "/" ? pathname + request.nextUrl.search : undefined;
+    if (!isInAppLogin(publicEnv.loginUrl)) {
+      return NextResponse.redirect(buildExternalLoginUrl(publicEnv.loginUrl, { next }));
+    }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
-    if (pathname !== "/") url.searchParams.set("next", pathname + request.nextUrl.search);
+    if (next) url.searchParams.set("next", next);
     return NextResponse.redirect(url);
   }
 

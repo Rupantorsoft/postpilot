@@ -33,6 +33,7 @@ npm run dev                   # http://localhost:3000
 | `META_GRAPH_VERSION` | e.g. `v23.0`. |
 | `TOKEN_ENCRYPTION_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Encrypts Page tokens (AES-256-GCM). **If you lose or rotate it, every stored Page token becomes unreadable and each Page must be reconnected.** |
 | `CRON_SECRET` | Long random string (`openssl rand -hex 32`). Vercel Cron sends it as `Authorization: Bearer …`. |
+| `NEXT_PUBLIC_LOGIN_URL` | Where people log in. Default `https://rupantorsoft.com/saas/postpilot/login/` (the page lives in the marketing-site repo). Set it to `/login` locally and in e2e to keep the in-app login form, because the marketing page always hands the session to the production callback. |
 | `NEXT_PUBLIC_APP_URL` | `https://postpilot.rupantorsoft.com` in production, `http://localhost:3000` locally. Used to build the Facebook OAuth redirect URI. |
 | `META_GRAPH_BASE_URL` / `META_OAUTH_DIALOG_BASE_URL` | Optional. Only set by the e2e tests, to point at the mock Graph server. |
 
@@ -112,6 +113,16 @@ At the DNS provider for `rupantorsoft.com`:
 The marketing site (`rupantorsoft.com`, GitHub Pages) is unaffected.
 
 ---
+
+## Login page on rupantorsoft.com
+
+People log in at **https://rupantorsoft.com/saas/postpilot/login/**, a static page in the marketing-site repo (`saas/postpilot/login/index.html` + `assets/js/login.js`), styled like the signup page.
+
+1. It signs in with supabase-js (implicit flow, nothing stored on rupantorsoft.com).
+2. It opens `https://postpilot.rupantorsoft.com/auth/callback#access_token=…&refresh_token=…`, the same hand-off the signup page and email links already use. The app stores the session in its cookies and strips the fragment.
+3. Google login uses `redirectTo` = the app callback.
+
+In the app, `/login` and every signed-out redirect go to that page. They keep only `email`, `registered`, `reset`, `deleted` and a same-origin `next`. Password reset stays in the app (`/auth/reset`), and the page links to it.
 
 ## Supabase dashboard checklist
 

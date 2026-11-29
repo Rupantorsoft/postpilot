@@ -22,6 +22,10 @@ These are choices made while building Phase 1 autonomously. Each one can be revi
 - **After a password reset**, the user is signed out and sent to `/login?reset=1`, so they confirm the new password straight away.
 - **Login inside this app uses the browser client with PKCE**, the `@supabase/ssr` default. Only the marketing site uses the implicit flow.
 
+- **The login page lives on rupantorsoft.com/saas/postpilot/login/** (requested 2026-11-30). It mirrors the signup page:
+  - It signs in with supabase-js and passes the session to the app through the URL fragment of `/auth/callback`. The fragment is never sent to a server, `location.replace` keeps it out of history, and the callback strips it.
+  - The app's `/login` is now only a redirect, keeping known parameters and a same-origin `next`. The in-app form stays available when `NEXT_PUBLIC_LOGIN_URL=/login`, for local dev and e2e, because the marketing page can only hand sessions to the production app.
+
 ## Data model
 - **A user gets exactly one workspace in Phase 1** (the first they belong to, their own first). The schema and RLS already support several workspaces and the roles owner, editor and approver. There's no team invite UI yet.
 - **The Page token column is protected with column-level grants.** `encrypted_page_token` stays in `social_accounts` as the spec asks. Users can't `select *` on that table, so the app always lists columns explicitly, via `PAGE_COLUMNS`.

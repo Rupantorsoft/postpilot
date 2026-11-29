@@ -17,3 +17,29 @@ export function safeNextPath(next: string | null | undefined, fallback = "/dashb
   if (/[\r\n]/.test(next)) return fallback;
   return next;
 }
+
+/** Query parameters the login page understands. */
+export const LOGIN_PARAMS = ["email", "registered", "reset", "deleted", "next"] as const;
+
+/** True when the configured login URL is an in-app path such as "/login". */
+export function isInAppLogin(loginUrl: string): boolean {
+  return loginUrl.startsWith("/");
+}
+
+/**
+ * Builds the URL of the external login page (rupantorsoft.com/saas/postpilot/login/),
+ * carrying over only the known, safe parameters.
+ */
+export function buildExternalLoginUrl(loginUrl: string, params: URLSearchParams | Record<string, string | undefined>): string {
+  const url = new URL(loginUrl);
+  const get = (k: string) => (params instanceof URLSearchParams ? params.get(k) : params[k]) ?? undefined;
+  for (const key of LOGIN_PARAMS) {
+    let value = get(key);
+    if (!value) continue;
+    if (key === "next") value = safeNextPath(value, "") || undefined;
+    if (key === "registered" || key === "reset" || key === "deleted") value = value === "1" ? "1" : undefined;
+    if (key === "email" && value) value = value.slice(0, 254);
+    if (value) url.searchParams.set(key, value);
+  }
+  return url.toString();
+}

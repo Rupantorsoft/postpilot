@@ -9,6 +9,13 @@ export const publicEnv = {
   supabasePublishableKey:
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_VwRu4JqHhKPxVYHYRCfQpA_146IWT-e",
   appUrl: (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, ""),
+  /**
+   * Where people log in. Production uses the page on the marketing site; a
+   * value starting with "/" (e.g. "/login" in local dev and e2e) keeps the
+   * in-app login form, because the marketing page always hands the session to
+   * the production callback.
+   */
+  loginUrl: process.env.NEXT_PUBLIC_LOGIN_URL || "https://rupantorsoft.com/saas/postpilot/login/",
 };
 
 export const SIGNUP_URL = "https://rupantorsoft.com/saas/postpilot/signup";
