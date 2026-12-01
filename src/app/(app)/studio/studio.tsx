@@ -36,7 +36,7 @@ function toDraft(input: DraftInput, pages: Page[]): Draft {
 
 export function Studio(props: { workspaceId: string; workspaceName: string; firstName: string; pages: Page[]; aiReady: boolean; canSave: boolean }) {
   const { workspaceId, pages } = props;
-  const storageKey = `pp-studio:${workspaceId}`;
+  const storageKey = `pp-studio:v2:${workspaceId}`;
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [history, setHistory] = useState<unknown[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -238,7 +238,7 @@ function ChatPanel(props: {
             <p className="mt-1 text-sm text-fg-4">বাংলা, Banglish বা English — যেভাবে সুবিধা লিখুন।</p>
             {!props.aiReady && (
               <p className="notice-info mt-4">
-                AI চ্যাট এখনো চালু হয়নি। সার্ভারে <code className="font-display">ANTHROPIC_API_KEY</code> যোগ করলেই চালু হবে। ততক্ষণ ক্যানভাসে নিজে ড্রাফট লিখতে পারবেন।
+                AI চ্যাট এখনো চালু হয়নি। সার্ভারে <code className="font-display">GEMINI_API_KEY</code> যোগ করলেই চালু হবে। ততক্ষণ ক্যানভাসে নিজে ড্রাফট লিখতে পারবেন।
               </p>
             )}
             <div className="mt-5 flex flex-col gap-2">

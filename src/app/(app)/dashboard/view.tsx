@@ -108,6 +108,79 @@ function Trend({ current, previous }: { current: number; previous: number }) {
   );
 }
 
+export type AiUsageRow = { created_at: string; input_tokens: number; output_tokens: number; total_tokens: number };
+
+const NUM = new Intl.NumberFormat("bn-BD");
+const MONTH = new Intl.DateTimeFormat("bn-BD", { month: "long", timeZone: "Asia/Dhaka" });
+
+/** AI token usage for this workspace: this BST month, plus a 14-day rhythm. */
+function AiUsageCard({ rows, now, last14 }: { rows: AiUsageRow[] | null; now: Date; last14: string[] }) {
+  const monthKey = dhakaDayKey(now).slice(0, 7);
+  const month = (rows ?? []).filter((r) => dhakaDayKey(new Date(r.created_at)).startsWith(monthKey));
+  const sum = (k: keyof Omit<AiUsageRow, "created_at">) => month.reduce((a, r) => a + r[k], 0);
+  const total = sum("total_tokens");
+  const input = sum("input_tokens");
+  const output = sum("output_tokens");
+  const daily = last14.map((d) => (rows ?? []).filter((r) => dhakaDayKey(new Date(r.created_at)) === d).reduce((a, r) => a + r.total_tokens, 0));
+  const inPct = total ? Math.round((input / Math.max(1, input + output)) * 100) : 0;
+
+  return (
+    <section className="panel p-5 sm:p-6" aria-labelledby="ai-usage-heading">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 id="ai-usage-heading" className="card-title mb-0.5">
+            AI ব্যবহার
+          </h2>
+          <p className="card-subtitle">{MONTH.format(now)} মাস · টোকেন</p>
+        </div>
+        <span className="icon-chip h-9 w-9 border-iris-400/20 bg-iris-400/10 text-accent-2">
+          <Icon name="spark" className="h-4 w-4" />
+        </span>
+      </div>
+      {rows === null ? (
+        <p className="text-sm text-fg-4">ব্যবহারের হিসাব শীঘ্রই চালু হবে।</p>
+      ) : (
+        <>
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="font-display text-3xl font-bold tracking-tight text-fg">{NUM.format(total)}</p>
+              <p className="text-xs text-fg-4">{NUM.format(month.length)}টি AI অনুরোধ</p>
+            </div>
+            <Sparkline values={daily} tone="iris" label="গত ১৪ দিনে প্রতিদিন ব্যবহৃত টোকেন" />
+          </div>
+          {total > 0 ? (
+            <>
+              <div className="mt-4 flex h-1.5 overflow-hidden rounded-full bg-fg/[0.06]" aria-hidden="true">
+                <span className="bg-brand-400" style={{ width: `${inPct}%` }} />
+                <span className="bg-iris-400" style={{ width: `${100 - inPct}%` }} />
+              </div>
+              <dl className="mt-2.5 flex justify-between text-xs">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-brand-400" />
+                  <dt className="text-fg-4">ইনপুট</dt>
+                  <dd className="font-medium text-fg-2">{NUM.format(input)}</dd>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-iris-400" />
+                  <dt className="text-fg-4">আউটপুট</dt>
+                  <dd className="font-medium text-fg-2">{NUM.format(output)}</dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            <p className="mt-3 text-xs text-fg-4">
+              এই মাসে এখনো AI ব্যবহার হয়নি।{" "}
+              <Link href="/studio" className="font-semibold text-accent hover:underline">
+                AI স্টুডিও খুলুন →
+              </Link>
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 type Step = { title: string; body: string; done: boolean; cta: { label: string; href: string; external?: boolean } };
 
 /** Getting-started checklist. Hidden once everything is done. */
@@ -176,12 +249,14 @@ export function DashboardView({
   workspaceName,
   pages,
   posts,
+  aiUsage = null,
   now,
 }: {
   fullName: string;
   workspaceName: string;
   pages: ConnectedPage[];
   posts: PostRow[];
+  aiUsage?: AiUsageRow[] | null;
   now: Date;
 }) {
   const pageById = new Map(pages.map((p) => [p.id, p]));
@@ -434,6 +509,7 @@ export function DashboardView({
         </section>
 
         <div className="grid gap-4">
+          <AiUsageCard rows={aiUsage} now={now} last14={last14} />
           <section className="panel p-5 sm:p-6" aria-labelledby="pages-heading">
             <div className="mb-4 flex items-center justify-between">
               <h2 id="pages-heading" className="card-title mb-0">

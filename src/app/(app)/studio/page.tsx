@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Studio } from "./studio";
+import { geminiApiKey } from "@/lib/ai";
 import { listPages } from "@/lib/data/pages";
 import { canEdit, requireUser, requireWorkspace } from "@/lib/data/session";
 
@@ -15,7 +16,7 @@ export default async function StudioPage() {
       workspaceName={workspace.name}
       firstName={user.fullName.replace(/^(md|mohammad|mohammed)\.?\s+/i, "").split(/\s+/)[0] || user.fullName}
       pages={pages.filter((p) => p.token_status === "active").map((p) => ({ id: p.id, name: p.page_name, picture: p.page_picture_url }))}
-      aiReady={Boolean(process.env.ANTHROPIC_API_KEY)}
+      aiReady={Boolean(geminiApiKey())}
       canSave={canEdit(workspace.role)}
     />
   );

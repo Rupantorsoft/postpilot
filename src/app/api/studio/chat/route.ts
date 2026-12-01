@@ -1,5 +1,6 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { ApiError, GoogleGenAI, ThinkingLevel, type Content, type FunctionCall, type FunctionDeclaration, type Part } from "@google/genai";
 import { z } from "zod";
+import { STUDIO_MODEL, emptyUsage, geminiApiKey, recordAiUsage, type TokenUsage } from "@/lib/ai";
 import { listPages } from "@/lib/data/pages";
 import { requireWorkspace } from "@/lib/data/session";
 import { STUDIO_LIMITS, draftInputSchema, type StudioEvent } from "@/lib/studio";
@@ -9,20 +10,17 @@ import { formatBst } from "@/lib/time";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-type MessageParam = Anthropic.Beta.BetaMessageParam;
-
 const bodySchema = z.object({
   text: z.string().trim().min(1).max(STUDIO_LIMITS.messageChars),
-  // Earlier turns exactly as this route returned them (thinking blocks included, never edited).
-  history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.unknown() })).max(STUDIO_LIMITS.historyItems),
+  // Earlier turns exactly as this route returned them (thought signatures included, never edited).
+  history: z.array(z.object({ role: z.enum(["user", "model"]), parts: z.array(z.unknown()) })).max(STUDIO_LIMITS.historyItems),
 });
 
-const TOOL: Anthropic.Beta.BetaTool = {
+const ADD_DRAFTS: FunctionDeclaration = {
   name: "add_post_drafts",
   description:
     "Place one or more ready-to-publish Facebook post drafts on the user's canvas, where they can edit, save and schedule them. Use this whenever you write posts; do not paste full posts into your chat reply.",
-  eager_input_streaming: true,
-  input_schema: {
+  parametersJsonSchema: {
     type: "object",
     properties: {
       posts: {
@@ -37,12 +35,10 @@ const TOOL: Anthropic.Beta.BetaTool = {
             time: { type: "string", description: "Suggested publish time in Bangladesh time, format YYYY-MM-DDTHH:mm. Only when the user asked for a schedule or a campaign over several days." },
           },
           required: ["caption"],
-          additionalProperties: false,
         },
       },
     },
     required: ["posts"],
-    additionalProperties: false,
   },
 };
 
@@ -58,19 +54,22 @@ How to work:
 - When the user wants posts, write them and put them on the canvas with the add_post_drafts tool, then say briefly what you added. Never paste the full posts into the chat.
 - Write the way successful Bangladeshi Facebook sellers write: clear offer, price in ৳ if given, a simple call to action (inbox/comment/call), tasteful emojis, a few relevant hashtags. No exaggerated or false claims.
 - Do not invent prices, phone numbers, addresses or discounts. If something important is missing, write the post with a clear placeholder like [দাম] or ask one short question.
-- For multi-day campaigns, give each post a time on a sensible local posting hour (for example 13:00 or 20:30), starting from tomorrow unless asked otherwise.
+- Facebook shows plain text: never use Markdown (no **bold**, no # headings, no bullet syntax). Use emojis and line breaks for structure.
+- When the user asks for posts over several days ("next 7 days", "3-day offer"), write one different post per day unless they say otherwise.
+- Give scheduled posts a time in the future on a sensible local posting hour (for example 13:00 or 20:30), starting from tomorrow unless asked otherwise.
 - Posts are saved as drafts for the user to review; nothing is published without them.`;
 }
 
-function line(event: StudioEvent) {
-  return new TextEncoder().encode(JSON.stringify(event) + "\n");
-}
+const encoder = new TextEncoder();
+const line = (event: StudioEvent) => encoder.encode(JSON.stringify(event) + "\n");
 
 export async function POST(request: Request) {
   const supabase = await getServerSupabase();
   const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims?.sub) return Response.json({ error: "unauthorized" }, { status: 401 });
-  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "not_configured" }, { status: 503 });
+  const userId = claims?.claims?.sub;
+  if (!userId) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const apiKey = geminiApiKey();
+  if (!apiKey) return Response.json({ error: "not_configured" }, { status: 503 });
 
   const raw = await request.text();
   if (raw.length > STUDIO_LIMITS.historyBytes) return Response.json({ error: "too_large" }, { status: 413 });
@@ -83,67 +82,80 @@ export async function POST(request: Request) {
 
   const workspace = await requireWorkspace();
   const pages = await listPages(workspace.id);
-  const messages: MessageParam[] = [...(parsed.data.history as MessageParam[]), { role: "user", content: parsed.data.text }];
-  const system = systemPrompt(workspace.name, pages.map((p) => p.page_name), new Date());
-  const client = new Anthropic();
+  const ai = new GoogleGenAI({ apiKey });
+  // The chat helper keeps model turns (and their thought signatures) exactly as received.
+  const chat = ai.chats.create({
+    model: STUDIO_MODEL,
+    history: parsed.data.history as Content[],
+    config: {
+      systemInstruction: systemPrompt(workspace.name, pages.map((p) => p.page_name), new Date()),
+      tools: [{ functionDeclarations: [ADD_DRAFTS] }],
+      thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+      abortSignal: request.signal,
+    },
+  });
 
+  const usage: TokenUsage = emptyUsage();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (e: StudioEvent) => controller.enqueue(line(e));
       try {
+        let message: string | Part[] = parsed.data.text;
         // At most two rounds: write + place drafts, then a short confirmation.
         for (let round = 0; round < 2; round++) {
-          const s = client.beta.messages.stream(
-            {
-              model: "claude-opus-5-5",
-              max_tokens: 16000,
-              betas: ["server-side-fallback-2026-07-01"],
-              fallbacks: "default",
-              output_config: { effort: "low" },
-              system,
-              tools: [TOOL],
-              messages,
-            },
-            { signal: request.signal },
-          );
-          for await (const event of s) {
-            if (event.type === "content_block_delta" && event.delta.type === "text_delta") send({ type: "text", text: event.delta.text });
+          const res = await chat.sendMessageStream({ message });
+          const calls: FunctionCall[] = [];
+          let last: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; totalTokenCount?: number } | undefined;
+          let blocked = false;
+          for await (const chunk of res) {
+            for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+              if (part.text && !part.thought) send({ type: "text", text: part.text });
+            }
+            calls.push(...(chunk.functionCalls ?? []));
+            if (chunk.usageMetadata) last = chunk.usageMetadata;
+            const reason = chunk.candidates?.[0]?.finishReason;
+            if (chunk.promptFeedback?.blockReason || reason === "SAFETY" || reason === "PROHIBITED_CONTENT" || reason === "BLOCKLIST") blocked = true;
           }
-          const message = await s.finalMessage();
-          messages.push({ role: "assistant", content: message.content });
-
-          if (message.stop_reason === "refusal") {
+          // Usage is cumulative within one response; keep the last value per round.
+          if (last) {
+            usage.input += last.promptTokenCount ?? 0;
+            usage.output += last.candidatesTokenCount ?? 0;
+            usage.thinking += last.thoughtsTokenCount ?? 0;
+            usage.total += last.totalTokenCount ?? 0;
+          }
+          if (blocked) {
             send({ type: "error", message: "এই অনুরোধে সাহায্য করা যাচ্ছে না। অন্যভাবে লিখে দেখুন।" });
             break;
           }
-          const toolUses = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
-          if (toolUses.length === 0) break;
+          if (calls.length === 0) break;
 
-          const results: Anthropic.Beta.BetaToolResultBlockParam[] = toolUses.map((use) => {
-            // Eager input streaming skips server-side validation, so check it here.
-            const input = draftInputSchema.safeParse(use.input);
-            const truncated = message.stop_reason === "max_tokens";
-            if (!input.success || truncated) {
-              return { type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify({ INVALID_JSON: JSON.stringify(use.input).slice(0, 2000) }) };
+          message = calls.map((call) => {
+            const input = call.name === "add_post_drafts" ? draftInputSchema.safeParse(call.args) : null;
+            if (!input?.success) {
+              return { functionResponse: { id: call.id, name: call.name ?? "unknown", response: { error: "Invalid arguments. Each post needs a non-empty caption; time must be YYYY-MM-DDTHH:mm." } } };
             }
-            send({ type: "drafts", drafts: input.data.posts });
-            return { type: "tool_result", tool_use_id: use.id, content: `Added ${input.data.posts.length} draft(s) to the canvas.` };
+            // Facebook does not render Markdown; drop stray bold markers.
+            send({ type: "drafts", drafts: input.data.posts.map((d) => ({ ...d, caption: d.caption.replace(/\*\*([\s\S]+?)\*\*/g, "$1") })) });
+            return { functionResponse: { id: call.id, name: call.name!, response: { result: `Added ${input.data.posts.length} draft(s) to the canvas.` } } };
           });
-          messages.push({ role: "user", content: results });
         }
-        send({ type: "done", history: messages });
+        send({ type: "done", history: chat.getHistory() });
       } catch (err) {
         if (request.signal.aborted) {
+          await recordAiUsage({ workspaceId: workspace.id, userId, model: STUDIO_MODEL, usage });
           controller.close();
           return;
         }
         let message = "AI এখন উত্তর দিতে পারছে না। একটু পরে আবার চেষ্টা করুন।";
-        if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) message = "AI কনফিগারেশনে সমস্যা আছে। অ্যাডমিনকে জানান।";
-        else if (err instanceof Anthropic.RateLimitError) message = "এই মুহূর্তে অনেক অনুরোধ আসছে। কয়েক সেকেন্ড পরে আবার পাঠান।";
-        else if (err instanceof Anthropic.BadRequestError) message = "চ্যাটটি অনেক লম্বা হয়ে গেছে। “নতুন চ্যাট” শুরু করুন।";
-        else console.error("studio chat failed", err);
+        if (err instanceof ApiError) {
+          if (err.status === 401 || err.status === 403 || (err.status === 400 && /api key/i.test(err.message))) message = "AI কনফিগারেশনে সমস্যা আছে (API key)। অ্যাডমিনকে জানান।";
+          else if (err.status === 429) message = "এই মুহূর্তে অনেক অনুরোধ আসছে। কয়েক সেকেন্ড পরে আবার পাঠান।";
+          else if (err.status === 400) message = "চ্যাটটি চালানো যাচ্ছে না। “নতুন চ্যাট” শুরু করুন।";
+        }
+        console.error("studio chat failed", err instanceof ApiError ? `${err.status} ${err.message}` : err);
         send({ type: "error", message });
       }
+      await recordAiUsage({ workspaceId: workspace.id, userId, model: STUDIO_MODEL, usage });
       controller.close();
     },
   });

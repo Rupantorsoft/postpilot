@@ -33,7 +33,7 @@ npm run dev                   # http://localhost:3000
 | `META_GRAPH_VERSION` | e.g. `v23.0`. |
 | `TOKEN_ENCRYPTION_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Encrypts Page tokens (AES-256-GCM). **If you lose or rotate it, every stored Page token becomes unreadable and each Page must be reconnected.** |
 | `CRON_SECRET` | Long random string (`openssl rand -hex 32`). Vercel Cron sends it as `Authorization: Bearer …`. |
-| `ANTHROPIC_API_KEY` | Optional. Turns on the AI Studio chat (Claude Opus 5.5). Without it, the studio says AI is coming soon and the canvas still works. Mark it **Sensitive**. |
+| `GEMINI_API_KEY` | Optional. A Google AI Studio API key; turns on the AI Studio chat (`gemini-3.5-flash-lite`). `Google_AI_Studio_API_KEY` also works. Without it, the studio says AI is coming soon and the canvas still works. Mark it **Sensitive**. |
 | `NEXT_PUBLIC_LOGIN_URL` | Where people log in. Default `https://rupantorsoft.com/saas/postpilot/login/` (the page lives in the marketing-site repo). Set it to `/login` locally and in e2e to keep the in-app login form, because the marketing page always hands the session to the production callback. |
 | `NEXT_PUBLIC_APP_URL` | `https://postpilot.rupantorsoft.com` in production, `http://localhost:3000` locally. Used to build the Facebook OAuth redirect URI. |
 | `META_GRAPH_BASE_URL` / `META_OAUTH_DIALOG_BASE_URL` | Optional. Only set by the e2e tests, to point at the mock Graph server. |
