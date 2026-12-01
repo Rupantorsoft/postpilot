@@ -18,6 +18,11 @@
   --color-brand-500: #13b4d6;
   --color-brand-600: #0b8fb4;
   --color-brand-700: #0f7292;
+
+  /* Secondary series colour (matches the cyan→violet gradient on rupantorsoft.com). */
+  --color-iris-300: #b4a8ff;
+  --color-iris-400: #8b7bff;
+  --color-iris-500: #6d5cf5;
 }
 
 @layer base {
@@ -53,17 +58,30 @@
 @utility btn-sm {
   @apply px-3.5 py-1.5 text-sm;
 }
+/* Glass panel used for every card in the app. */
+@utility panel {
+  @apply rounded-2xl border border-white/[0.07] bg-ink-900/70 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04),0_20px_40px_-24px_rgba(0,0,0,0.8)] backdrop-blur;
+}
 @utility card {
-  @apply rounded-2xl border border-white/10 bg-gradient-to-b from-white/5 to-white/[0.02] p-6;
+  @apply panel p-6;
+}
+@utility icon-chip {
+  @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04];
+}
+@utility chip {
+  @apply inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-300;
 }
 @utility card-title {
-  @apply mb-2 text-lg font-semibold text-white;
+  @apply mb-2 text-base font-semibold text-white;
+}
+@utility card-subtitle {
+  @apply text-sm text-slate-500;
 }
 @utility form-label {
   @apply mb-2 block text-sm font-medium text-slate-300;
 }
 @utility form-field {
-  @apply w-full rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3 text-white transition placeholder:text-slate-500 focus:border-brand-400 focus:bg-brand-400/5 focus:outline-none;
+  @apply w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-white transition placeholder:text-slate-500 focus:border-brand-400 focus:bg-brand-400/5 focus:outline-none;
 }
 @utility form-hint {
   @apply mt-1.5 text-xs text-slate-500;
