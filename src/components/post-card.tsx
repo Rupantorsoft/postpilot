@@ -14,15 +14,15 @@ export function PostCard({ post, pageName, returnTo, compact = false }: { post: 
     <article className="card p-5" data-post-id={post.id} aria-labelledby={`post-${post.id}-title`}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <StatusBadge status={post.status} />
-        <span className="text-slate-400">{when ? formatBst(when) : "সময় ঠিক করা হয়নি"}</span>
-        {pageName && <span className="text-slate-500">· {pageName}</span>}
-        {post.media?.length > 0 && <span className="text-slate-500">· ছবিসহ</span>}
+        <span className="text-fg-3">{when ? formatBst(when) : "সময় ঠিক করা হয়নি"}</span>
+        {pageName && <span className="text-fg-4">· {pageName}</span>}
+        {post.media?.length > 0 && <span className="text-fg-4">· ছবিসহ</span>}
       </div>
-      <p id={`post-${post.id}-title`} className={`mt-3 whitespace-pre-line text-slate-200 ${compact ? "line-clamp-2" : "line-clamp-4"}`} dir="auto">
-        {post.caption || <span className="text-slate-500">(ক্যাপশন নেই)</span>}
+      <p id={`post-${post.id}-title`} className={`mt-3 whitespace-pre-line text-fg ${compact ? "line-clamp-2" : "line-clamp-4"}`} dir="auto">
+        {post.caption || <span className="text-fg-4">(ক্যাপশন নেই)</span>}
       </p>
       {post.status === "failed" && post.last_error && (
-        <p className="mt-3 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+        <p className="mt-3 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-sm text-danger">
           {post.last_error}
           {post.last_error.includes("আবার কানেক্ট") && (
             <>
@@ -34,7 +34,7 @@ export function PostCard({ post, pageName, returnTo, compact = false }: { post: 
           )}
         </p>
       )}
-      {post.status === "published" && post.last_error && <p className="mt-3 text-sm text-amber-200">{post.last_error}</p>}
+      {post.status === "published" && post.last_error && <p className="mt-3 text-sm text-warning">{post.last_error}</p>}
 
       {!compact && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -65,7 +65,7 @@ export function PostCard({ post, pageName, returnTo, compact = false }: { post: 
               <form action={reschedulePostAction} className="mt-2 flex flex-wrap items-end gap-2">
                 <input type="hidden" name="id" value={post.id} />
                 <input type="hidden" name="return" value={returnTo} />
-                <label className="text-xs text-slate-400">
+                <label className="text-xs text-fg-3">
                   নতুন সময় (BST)
                   <input
                     type="datetime-local"
@@ -83,7 +83,7 @@ export function PostCard({ post, pageName, returnTo, compact = false }: { post: 
             <form action={deletePostAction} className="ml-auto">
               <input type="hidden" name="id" value={post.id} />
               <input type="hidden" name="return" value={returnTo} />
-              <ConfirmButton className="text-sm text-slate-500 hover:text-rose-300" message="পোস্টটি স্থায়ীভাবে মুছে ফেলবেন? (Facebook-এ পাবলিশ হওয়া পোস্ট পেজ থেকে মুছবে না)">
+              <ConfirmButton className="text-sm text-fg-4 hover:text-danger" message="পোস্টটি স্থায়ীভাবে মুছে ফেলবেন? (Facebook-এ পাবলিশ হওয়া পোস্ট পেজ থেকে মুছবে না)">
                 মুছুন
               </ConfirmButton>
             </form>

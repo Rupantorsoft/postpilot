@@ -22,16 +22,17 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
   {
     title: "প্রধান",
     items: [
-      { href: "/dashboard", label: "ড্যাশবোর্ড", icon: "home" },
+      { href: "/dashboard", label: "ওভারভিউ", icon: "home" },
+      { href: "/studio", label: "AI স্টুডিও", icon: "spark" },
       { href: "/compose", label: "কম্পোজ", icon: "compose" },
       { href: "/calendar", label: "ক্যালেন্ডার", icon: "calendar" },
     ],
   },
   {
-    title: "ম্যানেজ",
+    title: "ওয়ার্কস্পেস",
     items: [
-      { href: "/pages", label: "পেজসমূহ", icon: "pages" },
-      { href: "/chat", label: "AI চ্যাট", icon: "chat", soon: true },
+      { href: "/pages", label: "Facebook পেজ", icon: "facebook" },
+      { href: "/workspaces", label: "সব ওয়ার্কস্পেস", icon: "layers" },
       { href: "/settings", label: "সেটিংস", icon: "settings" },
     ],
   },
@@ -56,13 +57,13 @@ function useIsActive() {
 export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const isActive = useIsActive();
   return (
-    <nav aria-label="প্রধান নেভিগেশন" className="space-y-6">
+    <nav aria-label="প্রধান নেভিগেশন" className="space-y-5">
       {SECTIONS.map((section) => (
         <div key={section.title}>
-          <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-slate-600 uppercase">
+          <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-fg-5 uppercase">
             {section.title}
           </p>
-          <ul className="space-y-1">
+          <ul className="space-y-0.5">
             {section.items.map((item) => {
               const active = isActive(item.href);
               return (
@@ -71,20 +72,20 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                     href={item.href}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
-                    className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-[15px] transition ${
+                    className={`group flex items-center gap-3 rounded-xl border px-3 py-2 text-[15px] transition ${
                       active
-                        ? "border-brand-400/25 bg-brand-400/[0.08] font-semibold text-white shadow-[inset_0_0_0_1px_rgba(34,205,240,0.05),0_0_24px_-12px_rgba(34,205,240,0.6)]"
-                        : "border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-white"
+                        ? "border-brand-400/25 bg-brand-400/[0.08] font-semibold text-fg shadow-[0_0_24px_-14px_rgba(34,205,240,0.7)]"
+                        : "border-transparent text-fg-3 hover:bg-fg/[0.04] hover:text-fg"
                     }`}
                   >
                     <Icon
                       name={item.icon}
-                      className={`h-5 w-5 ${active ? "text-brand-300" : "text-slate-500 group-hover:text-slate-300"}`}
+                      className={`h-5 w-5 ${active ? "text-accent" : "text-fg-4 group-hover:text-fg-2"}`}
                     />
                     <span className="flex-1">{item.label}</span>
                     <PendingDot />
                     {item.soon && (
-                      <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-500">
+                      <span className="rounded-md border border-fg/10 px-1.5 py-0.5 text-[10px] text-fg-4">
                         শীঘ্রই
                       </span>
                     )}
@@ -121,7 +122,7 @@ export function MobileDrawer({ children }: { children: React.ReactNode }) {
     <>
       <button
         type="button"
-        className="icon-chip text-slate-300 hover:text-white lg:hidden"
+        className="icon-chip text-fg-2 hover:text-fg lg:hidden"
         aria-label="মেনু খুলুন"
         aria-expanded={open}
         aria-controls="mobile-drawer"
@@ -136,7 +137,7 @@ export function MobileDrawer({ children }: { children: React.ReactNode }) {
             aria-hidden={!open}
           >
             <div
-              className={`absolute inset-0 bg-ink-950/70 backdrop-blur-sm transition-opacity ${open ? "opacity-100" : "opacity-0"}`}
+              className={`absolute inset-0 bg-canvas/70 backdrop-blur-sm transition-opacity ${open ? "opacity-100" : "opacity-0"}`}
               onClick={() => setOpen(false)}
             />
             <div
@@ -152,7 +153,7 @@ export function MobileDrawer({ children }: { children: React.ReactNode }) {
             >
               <button
                 type="button"
-                className="icon-chip absolute top-6 right-6 z-10 text-slate-400 hover:text-white"
+                className="icon-chip absolute top-6 right-6 z-10 text-fg-3 hover:text-fg"
                 aria-label="মেনু বন্ধ করুন"
                 onClick={() => setOpen(false)}
               >

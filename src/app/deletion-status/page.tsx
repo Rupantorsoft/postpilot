@@ -45,12 +45,12 @@ export default async function DeletionStatusPage({ searchParams }: { searchParam
       <Logo href="https://rupantorsoft.com" />
       <main className="mx-auto mt-12 max-w-xl">
         <div className="card space-y-5">
-          <h1 className="text-2xl font-bold text-white">
-            ডেটা মুছে ফেলার অবস্থা <span className="block font-display text-base font-medium text-slate-400">Data deletion status</span>
+          <h1 className="text-2xl font-bold text-fg">
+            ডেটা মুছে ফেলার অবস্থা <span className="block font-display text-base font-medium text-fg-3">Data deletion status</span>
           </h1>
           {clean && (
-            <p className="text-sm text-slate-400">
-              কনফার্মেশন কোড / Confirmation code: <span className="font-display font-semibold text-white">{clean}</span>
+            <p className="text-sm text-fg-3">
+              কনফার্মেশন কোড / Confirmation code: <span className="font-display font-semibold text-fg">{clean}</span>
             </p>
           )}
           <div className={tone} role="status">
@@ -60,7 +60,7 @@ export default async function DeletionStatusPage({ searchParams }: { searchParam
             </p>
           </div>
           {row && (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-fg-3">
               অনুরোধের সময় / Requested: {formatBst(row.created_at)}
               {row.completed_at && (
                 <>
@@ -70,9 +70,9 @@ export default async function DeletionStatusPage({ searchParams }: { searchParam
               )}
             </p>
           )}
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-fg-4">
             বিস্তারিত / Details:{" "}
-            <a className="text-brand-300 hover:text-brand-200" href="https://rupantorsoft.com/data-deletion">
+            <a className="text-accent hover:text-accent" href="https://rupantorsoft.com/data-deletion">
               rupantorsoft.com/data-deletion
             </a>
           </p>

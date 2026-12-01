@@ -48,7 +48,7 @@ export function ResetRequestForm({ initialEmail }: { initialEmail: string }) {
         {state === "sending" ? "পাঠানো হচ্ছে…" : "রিসেট লিংক পাঠান"}
       </button>
       <p className="text-center text-sm">
-        <Link href="/login" className="text-brand-300 hover:text-brand-200">
+        <Link href="/login" className="text-accent hover:text-accent">
           লগইন পেজে ফিরে যান
         </Link>
       </p>

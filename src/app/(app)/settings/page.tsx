@@ -27,21 +27,21 @@ export default async function SettingsPage() {
           <h2 id="pages-h" className="card-title mb-0">
             কানেক্টেড পেজ
           </h2>
-          <Link href="/pages" className="text-sm text-brand-300 hover:text-brand-200">
+          <Link href="/pages" className="text-sm text-accent hover:text-accent">
             পেজ ম্যানেজ করুন →
           </Link>
         </div>
         {pages.length === 0 ? (
-          <p className="text-slate-400">কোনো পেজ কানেক্ট করা নেই।</p>
+          <p className="text-fg-3">কোনো পেজ কানেক্ট করা নেই।</p>
         ) : (
-          <ul className="divide-y divide-white/5">
+          <ul className="divide-y divide-fg/5">
             {pages.map((p) => (
               <li key={p.id} className="flex items-center justify-between py-3">
-                <span className="text-white">{p.page_name}</span>
+                <span className="text-fg">{p.page_name}</span>
                 {p.token_status === "active" ? (
-                  <span className="text-sm text-emerald-300">সক্রিয়</span>
+                  <span className="text-sm text-success">সক্রিয়</span>
                 ) : (
-                  <a href="/api/meta/connect" className="text-sm font-semibold text-rose-300 underline">
+                  <a href="/api/meta/connect" className="text-sm font-semibold text-danger underline">
                     আবার কানেক্ট করুন
                   </a>
                 )}
@@ -55,7 +55,7 @@ export default async function SettingsPage() {
         <h2 id="account-h" className="card-title">
           অ্যাকাউন্ট
         </h2>
-        <p className="mb-4 text-sm text-slate-400">
+        <p className="mb-4 text-sm text-fg-3">
           অ্যাকাউন্ট মুছে ফেললে আপনার প্রোফাইল, ওয়ার্কস্পেস, কানেক্ট করা Facebook পেজের টোকেন, সব পোস্ট ও ছবি স্থায়ীভাবে মুছে যাবে। এটি আর ফেরানো যাবে না। Facebook-এ আগে
           পাবলিশ হওয়া পোস্ট পেজে থেকে যাবে।
         </p>

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Hind_Siliguri, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 
 const hind = Hind_Siliguri({
   subsets: ["bengali", "latin"],
@@ -17,11 +19,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#060b18", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#060b18" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f7fb" },
+  ], width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="bn" className={`${hind.variable} ${space.variable}`}>
+    // data-theme is changed on the client by the theme toggle.
+    <html lang="bn" className={`${hind.variable} ${space.variable}`} data-theme={theme === "system" ? undefined : theme} suppressHydrationWarning>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

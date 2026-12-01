@@ -39,17 +39,17 @@ const SLICE_COLORS: Record<string, string> = {
   published: "var(--color-brand-400)",
   draft: "var(--color-iris-400)",
   failed: "var(--color-rose-400)",
-  other: "var(--color-slate-500)",
+  other: "var(--color-fg-5)",
 };
 
 const ACTIVITY: Record<PostStatus, { icon: IconName; text: string; tone: string }> = {
-  published: { icon: "arrow-up", text: "পাবলিশ হয়েছে", tone: "text-emerald-300 bg-emerald-400/10 border-emerald-400/20" },
-  scheduled: { icon: "clock", text: "শিডিউল করা হয়েছে", tone: "text-brand-300 bg-brand-400/10 border-brand-400/20" },
-  approved: { icon: "check", text: "অনুমোদিত", tone: "text-brand-300 bg-brand-400/10 border-brand-400/20" },
-  publishing: { icon: "send", text: "পাবলিশ হচ্ছে", tone: "text-amber-200 bg-amber-400/10 border-amber-400/20" },
-  draft: { icon: "file", text: "ড্রাফট সেভ হয়েছে", tone: "text-iris-300 bg-iris-400/10 border-iris-400/20" },
-  failed: { icon: "alert", text: "পাবলিশ ব্যর্থ", tone: "text-rose-300 bg-rose-500/10 border-rose-400/20" },
-  cancelled: { icon: "x", text: "বাতিল করা হয়েছে", tone: "text-slate-400 bg-white/[0.04] border-white/10" },
+  published: { icon: "arrow-up", text: "পাবলিশ হয়েছে", tone: "text-success bg-emerald-400/10 border-emerald-400/20" },
+  scheduled: { icon: "clock", text: "শিডিউল করা হয়েছে", tone: "text-accent bg-brand-400/10 border-brand-400/20" },
+  approved: { icon: "check", text: "অনুমোদিত", tone: "text-accent bg-brand-400/10 border-brand-400/20" },
+  publishing: { icon: "send", text: "পাবলিশ হচ্ছে", tone: "text-warning bg-amber-400/10 border-amber-400/20" },
+  draft: { icon: "file", text: "ড্রাফট সেভ হয়েছে", tone: "text-accent-2 bg-iris-400/10 border-iris-400/20" },
+  failed: { icon: "alert", text: "পাবলিশ ব্যর্থ", tone: "text-danger bg-rose-500/10 border-rose-400/20" },
+  cancelled: { icon: "x", text: "বাতিল করা হয়েছে", tone: "text-fg-3 bg-fg/[0.04] border-fg/10" },
 };
 
 function StatCard({
@@ -70,10 +70,10 @@ function StatCard({
   foot: React.ReactNode;
 }) {
   const chip: Record<Tone, string> = {
-    brand: "text-brand-300 border-brand-400/20 bg-brand-400/10",
-    emerald: "text-emerald-300 border-emerald-400/20 bg-emerald-400/10",
-    iris: "text-iris-300 border-iris-400/20 bg-iris-400/10",
-    rose: "text-rose-300 border-rose-400/20 bg-rose-500/10",
+    brand: "text-accent border-brand-400/20 bg-brand-400/10",
+    emerald: "text-success border-emerald-400/20 bg-emerald-400/10",
+    iris: "text-accent-2 border-iris-400/20 bg-iris-400/10",
+    rose: "text-danger border-rose-400/20 bg-rose-500/10",
   };
   return (
     <div className="panel flex flex-col gap-4 p-5">
@@ -81,25 +81,25 @@ function StatCard({
         <span className={`icon-chip ${chip[tone]}`}>
           <Icon name={icon} className="h-5 w-5" />
         </span>
-        <dt className="text-sm text-slate-400">{label}</dt>
+        <dt className="text-sm text-fg-3">{label}</dt>
       </div>
       <div className="flex items-end justify-between gap-3">
-        <dd className="font-display text-3xl font-bold tracking-tight text-white">{toBengaliDigits(value)}</dd>
+        <dd className="font-display text-3xl font-bold tracking-tight text-fg">{toBengaliDigits(value)}</dd>
         <Sparkline values={spark} tone={tone} label={sparkLabel} />
       </div>
-      <div className="text-xs text-slate-500">{foot}</div>
+      <div className="text-xs text-fg-4">{foot}</div>
     </div>
   );
 }
 
 function Trend({ current, previous }: { current: number; previous: number }) {
   if (current === 0 && previous === 0) return <span>গত ৩০ দিনে কোনো পোস্ট নেই</span>;
-  if (previous === 0) return <span className="font-semibold text-emerald-300">নতুন · আগের ৩০ দিনে ০</span>;
+  if (previous === 0) return <span className="font-semibold text-success">নতুন · আগের ৩০ দিনে ০</span>;
   const pct = Math.round(((current - previous) / previous) * 100);
   const up = pct >= 0;
   return (
     <span className="inline-flex items-center gap-1">
-      <span className={`inline-flex items-center gap-0.5 font-semibold ${up ? "text-emerald-300" : "text-rose-300"}`}>
+      <span className={`inline-flex items-center gap-0.5 font-semibold ${up ? "text-success" : "text-danger"}`}>
         <Icon name={up ? "arrow-up" : "arrow-down"} className="h-3.5 w-3.5" />
         {toBengaliDigits(Math.abs(pct))}%
       </span>
@@ -108,7 +108,82 @@ function Trend({ current, previous }: { current: number; previous: number }) {
   );
 }
 
-export function DashboardView({ fullName, pages, posts, now }: { fullName: string; pages: ConnectedPage[]; posts: PostRow[]; now: Date }) {
+type Step = { title: string; body: string; done: boolean; cta: { label: string; href: string; external?: boolean } };
+
+/** Getting-started checklist. Hidden once everything is done. */
+function SetupSteps({ steps }: { steps: Step[] }) {
+  const done = steps.filter((s) => s.done).length;
+  if (done === steps.length) return null;
+  const next = steps.findIndex((s) => !s.done);
+  return (
+    <section className="panel mb-6 p-5 sm:p-6" aria-labelledby="setup-heading">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="setup-heading" className="card-title mb-0.5">
+            শুরু করার ধাপ
+          </h2>
+          <p className="card-subtitle">
+            {toBengaliDigits(done)}/{toBengaliDigits(steps.length)} সম্পন্ন — কয়েক মিনিটেই প্রস্তুত
+          </p>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-fg/[0.06] sm:w-48" aria-hidden="true">
+          <div className="h-full rounded-full bg-gradient-to-r from-brand-400 to-iris-400 transition-all" style={{ width: `${(done / steps.length) * 100}%` }} />
+        </div>
+      </div>
+      <ol className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {steps.map((s, i) => {
+          const current = i === next;
+          return (
+            <li
+              key={s.title}
+              className={`flex flex-col rounded-xl border p-4 transition ${
+                current ? "border-brand-400/30 bg-brand-400/[0.05]" : "border-fg/[0.06] bg-fg/[0.015]"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    s.done ? "bg-emerald-400 text-ink-950" : current ? "bg-brand-400 text-ink-950" : "border border-fg/15 text-fg-4"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {s.done ? <Icon name="check" className="h-3.5 w-3.5" /> : toBengaliDigits(i + 1)}
+                </span>
+                <span className={`text-sm font-semibold ${s.done ? "text-fg-3 line-through decoration-fg-5" : "text-fg"}`}>{s.title}</span>
+                <span className="sr-only">{s.done ? "(সম্পন্ন)" : "(বাকি)"}</span>
+              </span>
+              <p className="mt-2 flex-1 text-xs leading-5 text-fg-4">{s.body}</p>
+              {!s.done &&
+                (s.cta.external ? (
+                  <a href={s.cta.href} className={`mt-3 self-start ${current ? "btn-primary btn-sm rounded-lg" : "text-xs font-semibold text-accent hover:underline"}`}>
+                    {s.cta.label}
+                  </a>
+                ) : (
+                  <Link href={s.cta.href} className={`mt-3 self-start ${current ? "btn-primary btn-sm rounded-lg" : "text-xs font-semibold text-accent hover:underline"}`}>
+                    {s.cta.label}
+                  </Link>
+                ))}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+export function DashboardView({
+  fullName,
+  workspaceName,
+  pages,
+  posts,
+  now,
+}: {
+  fullName: string;
+  workspaceName: string;
+  pages: ConnectedPage[];
+  posts: PostRow[];
+  now: Date;
+}) {
   const pageById = new Map(pages.map((p) => [p.id, p]));
   const today = dhakaDayKey(now);
   const last14 = range(addDaysToKey(today, -13), 14);
@@ -143,20 +218,43 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
   const createdSeries = perDay(last30, posts.map((p) => p.created_at));
   const activity = posts.slice(0, 6);
   const expired = pages.filter((p) => p.token_status !== "active");
+  const steps: Step[] = [
+    { title: "ওয়ার্কস্পেস তৈরি", body: "আপনার ব্র্যান্ডের জন্য আলাদা জায়গা — প্রস্তুত।", done: true, cta: { label: "ওয়ার্কস্পেস", href: "/workspaces" } },
+    {
+      title: "Facebook পেজ কানেক্ট",
+      body: "অফিসিয়াল Meta API দিয়ে এক ক্লিকে কানেক্ট করুন।",
+      done: pages.length > 0,
+      cta: { label: "পেজ কানেক্ট করুন", href: "/api/meta/connect", external: true },
+    },
+    {
+      title: "প্রথম পোস্ট লিখুন",
+      body: "AI স্টুডিওতে বলুন কী চান — ড্রাফট তৈরি হয়ে যাবে।",
+      done: posts.length > 0,
+      cta: { label: "AI স্টুডিও খুলুন", href: "/studio" },
+    },
+    {
+      title: "পোস্ট শিডিউল করুন",
+      body: "সময় ঠিক করুন — বাকিটা Post Pilot নিজেই পাবলিশ করবে।",
+      done: posts.some((p) => p.status === "scheduled" || p.status === "published" || p.status === "publishing"),
+      cta: { label: "শিডিউল করুন", href: "/calendar?view=list" },
+    },
+  ];
   const firstName = fullName.replace(/^(md|mohammad|mohammed)\.?\s+/i, "").split(/\s+/)[0] || fullName;
 
   return (
     <>
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-fg-3">
             {greeting(now)}, {firstName} 👋
           </p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">ড্যাশবোর্ড</h1>
-          <p className="mt-2 text-slate-500">আপনার পেজের পোস্টিং — এক নজরে।</p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-fg sm:text-4xl">ওভারভিউ</h1>
+          <p className="mt-2 text-fg-4">
+            <span className="font-medium text-fg-2">{workspaceName}</span> — পোস্টিং এক নজরে।
+          </p>
         </div>
         <span className="chip self-start sm:self-auto">
-          <Icon name="calendar" className="h-4 w-4 text-slate-500" /> গত ৩০ দিন
+          <Icon name="calendar" className="h-4 w-4 text-fg-4" /> গত ৩০ দিন
         </span>
       </div>
 
@@ -171,22 +269,7 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
           </a>
         </div>
       )}
-      {pages.length === 0 && (
-        <div className="panel mb-6 flex flex-col gap-4 border-brand-400/20 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <span className="icon-chip border-brand-400/20 bg-brand-400/10 text-brand-300">
-              <Icon name="facebook" />
-            </span>
-            <div>
-              <p className="font-semibold text-white">আপনার Facebook পেজ কানেক্ট করুন</p>
-              <p className="text-sm text-slate-400">কানেক্ট করলেই পোস্ট শিডিউল ও অটো-পাবলিশ শুরু করতে পারবেন।</p>
-            </div>
-          </div>
-          <a href="/api/meta/connect" className="btn-primary btn-sm rounded-xl">
-            পেজ কানেক্ট করুন
-          </a>
-        </div>
-      )}
+      <SetupSteps steps={steps} />
 
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -225,7 +308,7 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
           sparkLabel="গত ১৪ দিনে প্রতিদিন ব্যর্থ পোস্ট"
           foot={
             failed.length ? (
-              <Link href="/calendar?view=list" className="font-semibold text-rose-300 hover:text-rose-200">
+              <Link href="/calendar?view=list" className="font-semibold text-danger hover:text-danger">
                 দেখে আবার শিডিউল করুন →
               </Link>
             ) : (
@@ -244,7 +327,7 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
               </h2>
               <p className="card-subtitle">গত ৩০ দিন, প্রতিদিন</p>
             </div>
-            <div className="flex items-center gap-4 text-xs text-slate-400">
+            <div className="flex items-center gap-4 text-xs text-fg-3">
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-brand-400" /> পাবলিশড
               </span>
@@ -263,7 +346,7 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
               ]}
             />
             {posts.length === 0 && (
-              <p className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">প্রথম পোস্ট তৈরি করলে এখানে গ্রাফ দেখা যাবে</p>
+              <p className="absolute inset-0 flex items-center justify-center text-sm text-fg-4">প্রথম পোস্ট তৈরি করলে এখানে গ্রাফ দেখা যাবে</p>
             )}
           </div>
         </section>
@@ -279,8 +362,8 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
               {slices.map((s) => (
                 <li key={s.label} className="flex items-center gap-2.5">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
-                  <span className="flex-1 text-slate-400">{s.label}</span>
-                  <span className="font-display font-semibold text-white">{toBengaliDigits(s.value)}</span>
+                  <span className="flex-1 text-fg-3">{s.label}</span>
+                  <span className="font-display font-semibold text-fg">{toBengaliDigits(s.value)}</span>
                 </li>
               ))}
             </ul>
@@ -294,13 +377,13 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
             <h2 id="upcoming-heading" className="card-title mb-0">
               আসন্ন পোস্ট
             </h2>
-            <Link href="/calendar?view=list" className="text-sm font-medium text-brand-300 hover:text-brand-200">
+            <Link href="/calendar?view=list" className="text-sm font-medium text-accent hover:text-accent">
               সব দেখুন
             </Link>
           </div>
           {upcoming.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/10 px-6 py-10 text-center">
-              <p className="text-slate-300">এখনো কোনো পোস্ট শিডিউল করা নেই।</p>
+            <div className="rounded-xl border border-dashed border-fg/10 px-6 py-10 text-center">
+              <p className="text-fg-2">এখনো কোনো পোস্ট শিডিউল করা নেই।</p>
               <Link href="/compose" className="btn-primary btn-sm mt-4 rounded-xl">
                 <Icon name="plus" className="h-4 w-4" /> প্রথম পোস্ট শিডিউল করুন
               </Link>
@@ -309,7 +392,7 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
             <div className="-mx-2 overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead>
-                  <tr className="text-xs text-slate-500">
+                  <tr className="text-xs text-fg-4">
                     <th className="px-2 pb-3 font-medium">পোস্ট</th>
                     <th className="px-2 pb-3 font-medium">পেজ</th>
                     <th className="px-2 pb-3 font-medium">সময় (BST)</th>
@@ -319,25 +402,25 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.05]">
+                <tbody className="divide-y divide-fg/[0.05]">
                   {upcoming.slice(0, 5).map((p) => (
-                    <tr key={p.id} className="transition hover:bg-white/[0.02]">
+                    <tr key={p.id} className="transition hover:bg-fg/[0.02]">
                       <td className="max-w-64 px-2 py-3">
                         <span className="flex items-center gap-2">
-                          {p.media?.length > 0 && <Icon name="image" className="h-4 w-4 shrink-0 text-slate-500" />}
-                          <span className="truncate text-slate-200" dir="auto">
+                          {p.media?.length > 0 && <Icon name="image" className="h-4 w-4 shrink-0 text-fg-4" />}
+                          <span className="truncate text-fg" dir="auto">
                             {p.caption || "ছবি পোস্ট"}
                           </span>
                         </span>
                       </td>
-                      <td className="max-w-40 truncate px-2 py-3 whitespace-nowrap text-slate-400">{pageById.get(p.social_account_id ?? "")?.page_name ?? "—"}</td>
-                      <td className="px-2 py-3 whitespace-nowrap text-slate-400">{formatBst(p.scheduled_at!).replace(" BST", "")}</td>
+                      <td className="max-w-40 truncate px-2 py-3 whitespace-nowrap text-fg-3">{pageById.get(p.social_account_id ?? "")?.page_name ?? "—"}</td>
+                      <td className="px-2 py-3 whitespace-nowrap text-fg-3">{formatBst(p.scheduled_at!).replace(" BST", "")}</td>
                       <td className="px-2 py-3">
                         <StatusBadge status={p.status} />
                       </td>
                       <td className="px-2 py-3 text-right">
                         {p.status !== "publishing" && (
-                          <Link href={`/compose?id=${p.id}`} className="text-sm text-slate-400 hover:text-white">
+                          <Link href={`/compose?id=${p.id}`} className="text-sm text-fg-3 hover:text-fg">
                             এডিট
                           </Link>
                         )}
@@ -356,24 +439,24 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
               <h2 id="pages-heading" className="card-title mb-0">
                 কানেক্টেড পেজ
               </h2>
-              <Link href="/pages" className="text-sm font-medium text-brand-300 hover:text-brand-200">
+              <Link href="/pages" className="text-sm font-medium text-accent hover:text-accent">
                 ম্যানেজ
               </Link>
             </div>
             {pages.length === 0 ? (
-              <p className="text-sm text-slate-500">কোনো পেজ কানেক্ট করা নেই।</p>
+              <p className="text-sm text-fg-4">কোনো পেজ কানেক্ট করা নেই।</p>
             ) : (
               <ul className="space-y-3">
                 {pages.slice(0, 4).map((p) => (
                   <li key={p.id} className="flex items-center gap-3">
                     <PageAvatar name={p.page_name} url={p.page_picture_url} size={36} />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-white">{p.page_name}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{p.page_name}</span>
                     {p.token_status === "active" ? (
-                      <span className="flex items-center gap-1.5 text-xs text-emerald-300">
+                      <span className="flex items-center gap-1.5 text-xs text-success">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> সক্রিয়
                       </span>
                     ) : (
-                      <span className="flex items-center gap-1.5 text-xs text-rose-300">
+                      <span className="flex items-center gap-1.5 text-xs text-danger">
                         <span className="h-1.5 w-1.5 rounded-full bg-rose-400" /> মেয়াদ শেষ
                       </span>
                     )}
@@ -388,7 +471,7 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
               সাম্প্রতিক কার্যকলাপ
             </h2>
             {activity.length === 0 ? (
-              <p className="text-sm text-slate-500">এখনো কিছু হয়নি।</p>
+              <p className="text-sm text-fg-4">এখনো কিছু হয়নি।</p>
             ) : (
               <ul className="space-y-4">
                 {activity.map((p) => {
@@ -399,10 +482,10 @@ export function DashboardView({ fullName, pages, posts, now }: { fullName: strin
                         <Icon name={a.icon} className="h-4 w-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-slate-200" dir="auto">
+                        <p className="truncate text-sm text-fg" dir="auto">
                           {p.caption || "ছবি পোস্ট"}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-fg-4">
                           {a.text} · {dhakaDayKey(new Date(p.updated_at)) === today ? `আজ ${formatBstTime(p.updated_at)}` : `${SHORT_DATE.format(new Date(p.updated_at))}, ${formatBstTime(p.updated_at)}`}
                         </p>
                       </div>

@@ -16,11 +16,11 @@ export function DnaLearning({ hasPages }: { hasPages: boolean }) {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-white">AI আপনার Brand DNA শিখছে…</h1>
+      <h1 className="text-2xl font-bold text-fg">AI আপনার Brand DNA শিখছে…</h1>
       <ul className="space-y-3" aria-live="polite">
         {STAGES.map((label, i) => (
-          <li key={label} className={`flex items-center gap-3 ${i <= stage ? "text-slate-200" : "text-slate-600"}`}>
-            <span className={`h-2.5 w-2.5 rounded-full ${i < stage ? "bg-emerald-400" : i === stage ? "animate-pulse bg-brand-400" : "bg-white/10"}`} aria-hidden="true" />
+          <li key={label} className={`flex items-center gap-3 ${i <= stage ? "text-fg" : "text-fg-5"}`}>
+            <span className={`h-2.5 w-2.5 rounded-full ${i < stage ? "bg-emerald-400" : i === stage ? "animate-pulse bg-brand-400" : "bg-fg/10"}`} aria-hidden="true" />
             {label}
           </li>
         ))}

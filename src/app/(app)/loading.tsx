@@ -1,6 +1,6 @@
 /** Shown instantly while a page in the app loads (the sidebar and top bar stay put). */
 export default function Loading() {
-  const bar = "animate-pulse rounded-lg bg-white/[0.06]";
+  const bar = "animate-pulse rounded-lg bg-fg/[0.06]";
   return (
     <div aria-busy="true" aria-live="polite">
       <span className="sr-only">লোড হচ্ছে…</span>

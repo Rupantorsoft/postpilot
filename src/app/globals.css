@@ -23,14 +23,106 @@
   --color-iris-300: #b4a8ff;
   --color-iris-400: #8b7bff;
   --color-iris-500: #6d5cf5;
+
+  /* Semantic, theme-aware colours. Values live in the --pp-* variables below
+     and flip between dark (default) and light. Use these instead of
+     white/slate/ink so every screen works in both themes. */
+  --color-canvas: var(--pp-canvas);
+  --color-surface: var(--pp-surface);
+  --color-raised: var(--pp-raised);
+  --color-fg: var(--pp-fg);
+  --color-fg-2: var(--pp-fg-2);
+  --color-fg-3: var(--pp-fg-3);
+  --color-fg-4: var(--pp-fg-4);
+  --color-fg-5: var(--pp-fg-5);
+  --color-accent: var(--pp-accent);
+  --color-accent-2: var(--pp-accent-2);
+  --color-success: var(--pp-success);
+  --color-danger: var(--pp-danger);
+  --color-warning: var(--pp-warning);
 }
 
-@layer base {
-  html {
-    color-scheme: dark;
+/* Dark is the brand default (matches rupantorsoft.com). */
+:root {
+  color-scheme: dark;
+  --pp-canvas: #060b18;
+  --pp-surface: #0a1224;
+  --pp-raised: #0e1830;
+  --pp-fg: #ffffff;
+  --pp-fg-2: #cbd5e1;
+  --pp-fg-3: #94a3b8;
+  --pp-fg-4: #64748b;
+  --pp-fg-5: #475569;
+  --pp-accent: #67e3f9;
+  --pp-accent-2: #b4a8ff;
+  --pp-success: #6ee7b7;
+  --pp-danger: #fda4af;
+  --pp-warning: #fcd34d;
+  --pp-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04), 0 20px 40px -24px rgba(0, 0, 0, 0.8);
+  --pp-shadow-pop: 0 24px 48px -12px rgba(0, 0, 0, 0.8);
+  --pp-grid: rgba(34, 205, 240, 0.07);
+  --pp-glow: var(--pp-glow);
+}
+
+/* Light: soft paper background, white cards, ink text, deeper cyan for AA contrast. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --pp-canvas: #f4f7fb;
+    --pp-surface: #ffffff;
+    --pp-raised: #ffffff;
+    --pp-fg: #0b1324;
+    --pp-fg-2: #334155;
+    --pp-fg-3: #4b5a70;
+    --pp-fg-4: #64748b;
+    --pp-fg-5: #94a3b8;
+    --pp-accent: #0a7896;
+    --pp-accent-2: #5b4ae0;
+    --pp-success: #047857;
+    --pp-danger: #be123c;
+    --pp-warning: #b45309;
+    --pp-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -20px rgba(16, 24, 40, 0.18);
+    --pp-shadow-pop: 0 24px 48px -16px rgba(16, 24, 40, 0.25);
+    --pp-grid: rgba(11, 143, 180, 0.06);
+    --pp-glow: rgba(34, 205, 240, 0.22);
   }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --pp-canvas: #f4f7fb;
+  --pp-surface: #ffffff;
+  --pp-raised: #ffffff;
+  --pp-fg: #0b1324;
+  --pp-fg-2: #334155;
+  --pp-fg-3: #4b5a70;
+  --pp-fg-4: #64748b;
+  --pp-fg-5: #94a3b8;
+  --pp-accent: #0a7896;
+  --pp-accent-2: #5b4ae0;
+  --pp-success: #047857;
+  --pp-danger: #be123c;
+  --pp-warning: #b45309;
+  --pp-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -20px rgba(16, 24, 40, 0.18);
+  --pp-shadow-pop: 0 24px 48px -16px rgba(16, 24, 40, 0.25);
+  --pp-grid: rgba(11, 143, 180, 0.06);
+  --pp-glow: rgba(34, 205, 240, 0.22);
+}
+
+@custom-variant light {
+  &:where([data-theme="light"], [data-theme="light"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: light) {
+    &:where(:root:not([data-theme="dark"]) *) {
+      @slot;
+    }
+  }
+}
+
+
+@layer base {
   body {
-    @apply bg-ink-950 font-sans text-slate-300 antialiased selection:bg-brand-400 selection:text-ink-950;
+    @apply bg-canvas font-sans text-fg-2 antialiased selection:bg-brand-400 selection:text-ink-950;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-400;
@@ -41,69 +133,70 @@
   @apply mx-auto max-w-6xl px-5;
 }
 @utility eyebrow {
-  @apply mb-3 font-display text-sm font-bold tracking-[0.2em] text-brand-400 uppercase;
+  @apply mb-3 font-display text-sm font-bold tracking-[0.2em] text-accent uppercase;
 }
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-60;
 }
 @utility btn-primary {
-  @apply btn bg-brand-400 px-5 py-2.5 text-ink-950 hover:-translate-y-px hover:bg-brand-300 hover:shadow-[0_10px_30px_-8px_rgba(34,205,240,0.6)];
+  @apply btn bg-brand-400 px-5 py-2.5 text-ink-950 hover:-translate-y-px hover:brightness-110 hover:shadow-[0_10px_30px_-8px_rgba(34,205,240,0.6)];
 }
 @utility btn-ghost {
-  @apply btn border border-white/15 px-5 py-2.5 font-medium text-white hover:border-brand-400/60 hover:bg-white/5;
+  @apply btn border border-fg/15 px-5 py-2.5 font-medium text-fg hover:border-brand-400/60 hover:bg-fg/5;
 }
 @utility btn-danger {
-  @apply btn border border-rose-400/40 bg-rose-500/10 px-5 py-2.5 font-medium text-rose-200 hover:bg-rose-500/20;
+  @apply btn border border-rose-400/40 bg-rose-500/10 px-5 py-2.5 font-medium text-danger hover:bg-rose-500/20;
 }
 @utility btn-sm {
   @apply px-3.5 py-1.5 text-sm;
 }
 /* Glass panel used for every card in the app. */
 @utility panel {
-  @apply rounded-2xl border border-white/[0.07] bg-ink-900/70 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04),0_20px_40px_-24px_rgba(0,0,0,0.8)] backdrop-blur;
+  @apply rounded-2xl border border-fg/[0.07] bg-surface/70 backdrop-blur;
+  box-shadow: var(--pp-shadow);
 }
 @utility card {
   @apply panel p-6;
 }
 @utility icon-chip {
-  @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04];
+  @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-fg/[0.08] bg-fg/[0.04];
 }
 @utility chip {
-  @apply inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-300;
+  @apply inline-flex items-center gap-2 rounded-xl border border-fg/[0.08] bg-fg/[0.03] px-3 py-1.5 text-xs font-medium text-fg-2;
 }
 @utility card-title {
-  @apply mb-2 text-base font-semibold text-white;
+  @apply mb-2 text-base font-semibold text-fg;
 }
 @utility card-subtitle {
-  @apply text-sm text-slate-500;
+  @apply text-sm text-fg-4;
 }
 @utility form-label {
-  @apply mb-2 block text-sm font-medium text-slate-300;
+  @apply mb-2 block text-sm font-medium text-fg-2;
 }
 @utility form-field {
-  @apply w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-white transition placeholder:text-slate-500 focus:border-brand-400 focus:bg-brand-400/5 focus:outline-none;
+  @apply w-full rounded-xl border border-fg/[0.08] bg-fg/[0.03] px-4 py-3 text-fg transition placeholder:text-fg-4 focus:border-brand-400 focus:bg-brand-400/5 focus:outline-none;
 }
 @utility form-hint {
-  @apply mt-1.5 text-xs text-slate-500;
+  @apply mt-1.5 text-xs text-fg-4;
 }
 @utility notice-success {
-  @apply rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200;
+  @apply rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-success;
 }
 @utility notice-error {
-  @apply rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200;
+  @apply rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-danger;
 }
 @utility notice-info {
-  @apply rounded-xl border border-brand-400/30 bg-brand-400/10 px-4 py-3 text-sm text-brand-100;
+  @apply rounded-xl border border-brand-400/30 bg-brand-400/10 px-4 py-3 text-sm text-accent;
 }
 @utility bg-grid {
   background-image:
-    linear-gradient(rgba(34, 205, 240, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 205, 240, 0.07) 1px, transparent 1px);
+    linear-gradient(var(--pp-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pp-grid) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
 }
 @utility bg-glow {
-  background: radial-gradient(circle, rgba(34, 205, 240, 0.35), transparent 65%);
+  background: radial-gradient(circle, var(--pp-glow), transparent 65%);
   filter: blur(40px);
 }
 

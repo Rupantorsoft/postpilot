@@ -108,7 +108,7 @@ export function Composer({
             ))}
           </select>
           {err.socialAccountId && (
-            <p id="page-error" className="mt-1.5 text-sm text-rose-300">
+            <p id="page-error" className="mt-1.5 text-sm text-danger">
               {err.socialAccountId}
             </p>
           )}
@@ -133,8 +133,8 @@ export function Composer({
             aria-describedby="caption-count"
           />
           <div className="mt-1.5 flex justify-between text-xs">
-            <span className="text-rose-300">{err.caption}</span>
-            <span id="caption-count" className="text-slate-500" aria-live="polite">
+            <span className="text-danger">{err.caption}</span>
+            <span id="caption-count" className="text-fg-4" aria-live="polite">
               {captionCount} / {toBengaliDigits(CAPTION_MAX)} অক্ষর
             </span>
           </div>
@@ -145,28 +145,28 @@ export function Composer({
           {media.path ? (
             <div className="flex items-start gap-4">
               {media.preview ? (
-                <img src={media.preview} alt="নির্বাচিত ছবির প্রিভিউ" className="h-28 w-28 rounded-xl border border-white/10 object-cover" />
+                <img src={media.preview} alt="নির্বাচিত ছবির প্রিভিউ" className="h-28 w-28 rounded-xl border border-fg/10 object-cover" />
               ) : (
-                <div className="flex h-28 w-28 items-center justify-center rounded-xl border border-white/10 text-xs text-slate-500">ছবি যুক্ত</div>
+                <div className="flex h-28 w-28 items-center justify-center rounded-xl border border-fg/10 text-xs text-fg-4">ছবি যুক্ত</div>
               )}
               <button type="button" className="btn-ghost btn-sm" onClick={() => setMedia({ path: "", mime: "", preview: null })}>
                 ছবি সরান
               </button>
             </div>
           ) : (
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-6 text-center text-sm text-slate-400 transition focus-within:border-brand-400 hover:border-brand-400/60">
-              <span className="font-semibold text-brand-300">{upload.status === "uploading" ? "আপলোড হচ্ছে…" : "ছবি বেছে নিন"}</span>
-              <span className="text-xs text-slate-500">JPG, PNG, WEBP বা GIF — সর্বোচ্চ ১০ MB</span>
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-fg/15 bg-fg/[0.02] px-4 py-6 text-center text-sm text-fg-3 transition focus-within:border-brand-400 hover:border-brand-400/60">
+              <span className="font-semibold text-accent">{upload.status === "uploading" ? "আপলোড হচ্ছে…" : "ছবি বেছে নিন"}</span>
+              <span className="text-xs text-fg-4">JPG, PNG, WEBP বা GIF — সর্বোচ্চ ১০ MB</span>
               <input type="file" accept={ALLOWED_IMAGE_TYPES.join(",")} className="sr-only" onChange={onFile} disabled={upload.status === "uploading"} />
             </label>
           )}
-          <p className="mt-1.5 text-sm text-rose-300" aria-live="polite">
+          <p className="mt-1.5 text-sm text-danger" aria-live="polite">
             {upload.status === "error" ? upload.message : null}
           </p>
         </div>
 
         <div>
-          <label className="flex items-center gap-3 text-sm text-slate-300">
+          <label className="flex items-center gap-3 text-sm text-fg-2">
             <input type="checkbox" checked={withComment} onChange={(e) => setWithComment(e.target.checked)} className="h-4 w-4 accent-[#22cdf0]" />
             পোস্টের পর নিজে থেকে প্রথম কমেন্ট দিন (যেমন অর্ডার লিংক বা দাম)
           </label>
@@ -186,7 +186,7 @@ export function Composer({
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
               />
-              {err.firstComment && <p className="mt-1.5 text-sm text-rose-300">{err.firstComment}</p>}
+              {err.firstComment && <p className="mt-1.5 text-sm text-danger">{err.firstComment}</p>}
             </div>
           )}
         </div>
@@ -194,14 +194,14 @@ export function Composer({
 
       <div className="card space-y-4">
         <h2 className="card-title">কখন পোস্ট হবে</h2>
-        <label className="flex items-center gap-3 text-sm text-slate-300">
+        <label className="flex items-center gap-3 text-sm text-fg-2">
           <input type="checkbox" name="publishNow" checked={publishNow} onChange={(e) => setPublishNow(e.target.checked)} className="h-4 w-4 accent-[#22cdf0]" />
           এখনই পাবলিশ করুন (১ মিনিটের মধ্যে)
         </label>
         {!publishNow && (
           <div>
             <label htmlFor="scheduledLocal" className="form-label">
-              তারিখ ও সময় <span className="font-display text-brand-300">(BST)</span>
+              তারিখ ও সময় <span className="font-display text-accent">(BST)</span>
             </label>
             <input
               id="scheduledLocal"
@@ -215,7 +215,7 @@ export function Composer({
               aria-describedby="when-hint"
             />
             <p id="when-hint" className="form-hint">
-              {err.scheduledLocal ? <span className="text-rose-300">{err.scheduledLocal}</span> : whenPreview ? `পোস্ট হবে: ${whenPreview}` : "সময়টি বাংলাদেশ সময় (BST, UTC+৬) হিসেবে ধরা হবে।"}
+              {err.scheduledLocal ? <span className="text-danger">{err.scheduledLocal}</span> : whenPreview ? `পোস্ট হবে: ${whenPreview}` : "সময়টি বাংলাদেশ সময় (BST, UTC+৬) হিসেবে ধরা হবে।"}
             </p>
           </div>
         )}

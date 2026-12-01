@@ -5,6 +5,7 @@ import { buildOAuthDialogUrl } from "@/lib/meta/graph";
 import { STATE_COOKIE, cookieOptions, safeReturnTo, sealCookie } from "@/lib/meta/cookies";
 import { metaRedirectUri } from "@/lib/meta/server";
 import { getServerSupabase } from "@/lib/supabase/server";
+import { canEdit, requireWorkspace } from "@/lib/data/session";
 
 /** Starts Facebook Login. State is random, bound to the user, and kept in an encrypted httpOnly cookie. */
 export async function GET(request: NextRequest) {
@@ -13,15 +14,11 @@ export async function GET(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
   if (!data.user) return NextResponse.redirect(new URL("/login?next=/pages", origin));
 
-  const { data: membership } = await supabase
-    .from("workspace_members")
-    .select("workspace_id, role")
-    .eq("user_id", data.user.id)
-    .in("role", ["owner", "editor"])
-    .limit(1)
-    .maybeSingle();
+  // Connect into the workspace the user is working in (chosen in the sidebar switcher).
+  const workspace = await requireWorkspace();
   const returnTo = safeReturnTo(request.nextUrl.searchParams.get("return"));
-  if (!membership) return NextResponse.redirect(new URL(`${returnTo}?meta_error=forbidden`, origin));
+  if (!canEdit(workspace.role)) return NextResponse.redirect(new URL(`${returnTo}?meta_error=forbidden`, origin));
+  const membership = { workspace_id: workspace.id };
 
   const state = randomBytes(24).toString("base64url");
   const url = buildOAuthDialogUrl({

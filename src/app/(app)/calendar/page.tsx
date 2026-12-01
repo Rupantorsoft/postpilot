@@ -91,7 +91,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="ক্যালেন্ডার ভিউ" className="inline-flex rounded-full border border-white/10 p-1">
+        <div role="tablist" aria-label="ক্যালেন্ডার ভিউ" className="inline-flex rounded-full border border-fg/10 p-1">
           {(
             [
               ["month", "মাস"],
@@ -104,7 +104,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               role="tab"
               aria-selected={view === v}
               href={link(v)}
-              className={`rounded-full px-4 py-1.5 text-sm ${view === v ? "bg-brand-400 font-semibold text-ink-950" : "text-slate-400 hover:text-white"}`}
+              className={`rounded-full px-4 py-1.5 text-sm ${view === v ? "bg-brand-400 font-semibold text-ink-950" : "text-fg-3 hover:text-fg"}`}
             >
               {label}
             </Link>
@@ -115,7 +115,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             <Link href={link(view, prev)} className="btn-ghost btn-sm" aria-label="আগের">
               ‹
             </Link>
-            <span className="min-w-36 text-center font-semibold text-white">
+            <span className="min-w-36 text-center font-semibold text-fg">
               {view === "month" ? formatMonthKey(day.slice(0, 7)) : `${formatBstDate(dhakaDayStart(days[0]))} – ${formatBstDate(dhakaDayStart(days[6]))}`}
             </span>
             <Link href={link(view, next)} className="btn-ghost btn-sm" aria-label="পরের">
@@ -130,9 +130,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
       {view === "month" && (
         <div className="overflow-x-auto">
-          <div className="grid min-w-[640px] grid-cols-7 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10">
+          <div className="grid min-w-[640px] grid-cols-7 gap-px overflow-hidden rounded-2xl border border-fg/10 bg-fg/10">
             {headerOrder.map((wd) => (
-              <div key={wd} className="bg-ink-900 px-2 py-2 text-center text-xs font-semibold text-slate-400">
+              <div key={wd} className="bg-surface px-2 py-2 text-center text-xs font-semibold text-fg-3">
                 {BN_WEEKDAYS_SHORT[wd]}
               </div>
             ))}
@@ -140,15 +140,15 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               const inMonth = d.slice(0, 7) === day.slice(0, 7);
               const items = byDay.get(d) ?? [];
               return (
-                <div key={d} className={`min-h-28 bg-ink-950 p-2 ${inMonth ? "" : "opacity-40"}`}>
-                  <div className={`mb-1 text-xs font-display ${d === today ? "inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-400 font-bold text-ink-950" : "text-slate-400"}`}>
+                <div key={d} className={`min-h-28 bg-canvas p-2 ${inMonth ? "" : "opacity-40"}`}>
+                  <div className={`mb-1 text-xs font-display ${d === today ? "inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-400 font-bold text-ink-950" : "text-fg-3"}`}>
                     {toBengaliDigits(Number(d.slice(8)))}
                   </div>
                   <ul className="space-y-1">
                     {items.slice(0, 3).map((p) => (
                       <li key={p.id}>
-                        <Link href={`/compose?id=${p.id}`} className="block truncate rounded-md bg-white/5 px-1.5 py-1 text-[11px] text-slate-200 hover:bg-white/10" title={p.caption}>
-                          <span className="mr-1 text-slate-400">{formatBstTime(p.scheduled_at!)}</span>
+                        <Link href={`/compose?id=${p.id}`} className="block truncate rounded-md bg-fg/5 px-1.5 py-1 text-[11px] text-fg hover:bg-fg/10" title={p.caption}>
+                          <span className="mr-1 text-fg-3">{formatBstTime(p.scheduled_at!)}</span>
                           <StatusDot status={p.status} />
                           {p.caption || "ছবি"}
                         </Link>
@@ -156,7 +156,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                     ))}
                     {items.length > 3 && (
                       <li>
-                        <Link href={link("week", d)} className="text-[11px] text-brand-300">
+                        <Link href={link("week", d)} className="text-[11px] text-accent">
                           আরও {toBengaliDigits(items.length - 3)}টি
                         </Link>
                       </li>
@@ -173,11 +173,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <div className="space-y-6">
           {days.map((d) => (
             <section key={d} aria-labelledby={`day-${d}`}>
-              <h2 id={`day-${d}`} className={`mb-2 text-sm font-semibold ${d === today ? "text-brand-300" : "text-slate-400"}`}>
+              <h2 id={`day-${d}`} className={`mb-2 text-sm font-semibold ${d === today ? "text-accent" : "text-fg-3"}`}>
                 {BN_WEEKDAYS_LONG[weekdayOfKey(d)]}, {formatBstDate(dhakaDayStart(d))}
               </h2>
               {(byDay.get(d) ?? []).length === 0 ? (
-                <p className="text-sm text-slate-600">কোনো পোস্ট নেই</p>
+                <p className="text-sm text-fg-5">কোনো পোস্ট নেই</p>
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
                   {(byDay.get(d) ?? []).map((p) => (
@@ -193,11 +193,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       {view === "list" && (
         <div className="space-y-8">
           <section aria-labelledby="upcoming-h">
-            <h2 id="upcoming-h" className="mb-3 text-lg font-semibold text-white">
+            <h2 id="upcoming-h" className="mb-3 text-lg font-semibold text-fg">
               আসন্ন পোস্ট
             </h2>
             {upcoming.length === 0 ? (
-              <p className="text-slate-500">কোনো আসন্ন পোস্ট নেই।</p>
+              <p className="text-fg-4">কোনো আসন্ন পোস্ট নেই।</p>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
                 {upcoming.map((p) => (
@@ -207,11 +207,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             )}
           </section>
           <section aria-labelledby="others-h">
-            <h2 id="others-h" className="mb-3 text-lg font-semibold text-white">
+            <h2 id="others-h" className="mb-3 text-lg font-semibold text-fg">
               ড্রাফট, পাবলিশড ও অন্যান্য
             </h2>
             {others.length === 0 ? (
-              <p className="text-slate-500">এখানে এখনো কিছু নেই।</p>
+              <p className="text-fg-4">এখানে এখনো কিছু নেই।</p>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
                 {others.map((p) => (
@@ -228,7 +228,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
 function StatusDot({ status }: { status: PostRow["status"] }) {
   const color =
-    status === "scheduled" ? "bg-emerald-400" : status === "failed" ? "bg-rose-400" : status === "published" ? "bg-brand-400" : status === "cancelled" ? "bg-slate-600" : "bg-slate-400";
+    status === "scheduled" ? "bg-emerald-400" : status === "failed" ? "bg-rose-400" : status === "published" ? "bg-brand-400" : status === "cancelled" ? "bg-fg-5" : "bg-fg-3";
   return (
     <>
       <span className={`mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle ${color}`} aria-hidden="true" />

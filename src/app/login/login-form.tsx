@@ -62,8 +62,8 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
         {busy === "google" ? "Google-এ নিয়ে যাওয়া হচ্ছে…" : "Google দিয়ে চালিয়ে যান"}
       </button>
 
-      <div className="flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
-        <span className="h-px flex-1 bg-white/10" /> অথবা ইমেইল দিয়ে <span className="h-px flex-1 bg-white/10" />
+      <div className="flex items-center gap-3 text-xs text-fg-4" aria-hidden="true">
+        <span className="h-px flex-1 bg-fg/10" /> অথবা ইমেইল দিয়ে <span className="h-px flex-1 bg-fg/10" />
       </div>
 
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
@@ -86,10 +86,10 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
         </div>
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <label htmlFor="password" className="text-sm font-medium text-slate-300">
+            <label htmlFor="password" className="text-sm font-medium text-fg-2">
               পাসওয়ার্ড
             </label>
-            <Link href={`/auth/reset${email ? `?email=${encodeURIComponent(email)}` : ""}`} className="text-sm text-brand-300 hover:text-brand-200">
+            <Link href={`/auth/reset${email ? `?email=${encodeURIComponent(email)}` : ""}`} className="text-sm text-accent hover:text-accent">
               পাসওয়ার্ড ভুলে গেছেন?
             </Link>
           </div>
@@ -110,9 +110,9 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
         </button>
       </form>
 
-      <p className="text-center text-sm text-slate-400">
+      <p className="text-center text-sm text-fg-3">
         নতুন ব্যবহারকারী?{" "}
-        <a href={SIGNUP_URL} className="font-semibold text-brand-300 hover:text-brand-200">
+        <a href={SIGNUP_URL} className="font-semibold text-accent hover:text-accent">
           ফ্রি অ্যাকাউন্ট খুলুন
         </a>
       </p>

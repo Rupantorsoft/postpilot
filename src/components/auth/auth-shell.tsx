@@ -11,8 +11,8 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
       <main className="container-page flex flex-1 items-start justify-center pb-16 pt-6 sm:items-center">
         <div className="w-full max-w-md">
           <div className="mb-6 text-center">
-            <h1 className="text-2xl font-bold text-white sm:text-3xl">{title}</h1>
-            {subtitle && <p className="mt-2 text-slate-400">{subtitle}</p>}
+            <h1 className="text-2xl font-bold text-fg sm:text-3xl">{title}</h1>
+            {subtitle && <p className="mt-2 text-fg-3">{subtitle}</p>}
           </div>
           <div className="card">{children}</div>
         </div>

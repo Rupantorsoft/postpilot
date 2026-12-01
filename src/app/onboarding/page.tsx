@@ -36,8 +36,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         <ol className="mb-8 flex items-center gap-2 text-xs" aria-label="অনবোর্ডিং ধাপ">
           {STEPS.map((s, i) => (
             <li key={s} className="flex flex-1 flex-col gap-1.5" aria-current={i === index ? "step" : undefined}>
-              <span className={`h-1 rounded-full ${i <= index ? "bg-brand-400" : "bg-white/10"}`} />
-              <span className={i === index ? "text-brand-200" : "text-slate-500"}>
+              <span className={`h-1 rounded-full ${i <= index ? "bg-brand-400" : "bg-fg/10"}`} />
+              <span className={i === index ? "text-accent" : "text-fg-4"}>
                 {toBengaliDigits(i + 1)}. {STEP_LABELS[s]}
               </span>
             </li>
@@ -48,20 +48,20 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
           {step === "welcome" && (
             <div className="space-y-5">
               <p className="eyebrow">Post Pilot</p>
-              <h1 className="text-3xl font-bold text-white">স্বাগতম, {user.fullName}! 👋</h1>
-              <p className="leading-relaxed text-slate-300">
+              <h1 className="text-3xl font-bold text-fg">স্বাগতম, {user.fullName}! 👋</h1>
+              <p className="leading-relaxed text-fg-2">
                 Post Pilot আপনার Facebook পেজের জন্য AI অটোপাইলট। পেজ কানেক্ট করুন, AI আপনার Brand DNA শিখবে, তারপর চ্যাট করেই কয়েক দিনের পোস্ট তৈরি — আপনি অনুমোদন দিলেই
                 সঠিক BST সময়ে নিজে থেকে পাবলিশ।
               </p>
-              <ul className="space-y-2 text-sm text-slate-400">
+              <ul className="space-y-2 text-sm text-fg-3">
                 <li className="flex gap-2">
-                  <Icon name="check" className="h-5 w-5 text-emerald-300" /> শুধু অফিসিয়াল Meta API — কোনো পাসওয়ার্ড লাগে না
+                  <Icon name="check" className="h-5 w-5 text-success" /> শুধু অফিসিয়াল Meta API — কোনো পাসওয়ার্ড লাগে না
                 </li>
                 <li className="flex gap-2">
-                  <Icon name="check" className="h-5 w-5 text-emerald-300" /> আপনার অনুমতি ছাড়া কিছুই পোস্ট হয় না
+                  <Icon name="check" className="h-5 w-5 text-success" /> আপনার অনুমতি ছাড়া কিছুই পোস্ট হয় না
                 </li>
                 <li className="flex gap-2">
-                  <Icon name="check" className="h-5 w-5 text-emerald-300" /> যেকোনো সময় ডিসকানেক্ট বা সব তথ্য মুছে ফেলা যায়
+                  <Icon name="check" className="h-5 w-5 text-success" /> যেকোনো সময় ডিসকানেক্ট বা সব তথ্য মুছে ফেলা যায়
                 </li>
               </ul>
               <Link href="/onboarding?step=connect" className="btn-primary w-full py-3 sm:w-auto">
@@ -72,16 +72,16 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
 
           {step === "connect" && (
             <div className="space-y-5">
-              <h1 className="text-2xl font-bold text-white">আপনার Facebook পেজ কানেক্ট করুন</h1>
+              <h1 className="text-2xl font-bold text-fg">আপনার Facebook পেজ কানেক্ট করুন</h1>
               <MetaNotices params={params} />
               {pages.length > 0 ? (
                 <>
                   <ul className="space-y-2">
                     {pages.map((p) => (
-                      <li key={p.id} className="flex items-center gap-3 rounded-xl border border-white/10 p-3">
+                      <li key={p.id} className="flex items-center gap-3 rounded-xl border border-fg/10 p-3">
                         <PageAvatar name={p.page_name} url={p.page_picture_url} />
-                        <span className="flex-1 font-semibold text-white">{p.page_name}</span>
-                        <Icon name="check" className="h-5 w-5 text-emerald-300" />
+                        <span className="flex-1 font-semibold text-fg">{p.page_name}</span>
+                        <Icon name="check" className="h-5 w-5 text-success" />
                       </li>
                     ))}
                   </ul>
@@ -96,7 +96,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
                 </>
               ) : (
                 <>
-                  <p className="text-slate-300">
+                  <p className="text-fg-2">
                     Facebook-এ লগইন করে যে পেজগুলো Post Pilot ম্যানেজ করবে সেগুলো বেছে নিন। আমরা শুধু পেজের তালিকা দেখা, এনগেজমেন্ট পড়া এবং আপনার অনুমোদিত পোস্ট
                     পাবলিশ করার অনুমতি চাই।
                   </p>
@@ -104,7 +104,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
                     <Icon name="facebook" className="h-5 w-5" /> Facebook পেজ কানেক্ট করুন
                   </a>
                   <p>
-                    <Link href="/onboarding?step=dna" className="text-sm text-slate-500 hover:text-slate-300">
+                    <Link href="/onboarding?step=dna" className="text-sm text-fg-4 hover:text-fg-2">
                       এখন না, পরে করব
                     </Link>
                   </p>
@@ -117,8 +117,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
 
           {step === "done" && (
             <div className="space-y-5 text-center">
-              <h1 className="text-2xl font-bold text-white">সব প্রস্তুত! 🚀</h1>
-              <p className="text-slate-300">এখন আপনার প্রথম পোস্ট লিখে শিডিউল করে ফেলুন।</p>
+              <h1 className="text-2xl font-bold text-fg">সব প্রস্তুত! 🚀</h1>
+              <p className="text-fg-2">এখন আপনার প্রথম পোস্ট লিখে শিডিউল করে ফেলুন।</p>
               <div className="flex flex-wrap justify-center gap-3">
                 <Link href="/compose" className="btn-primary">
                   প্রথম পোস্ট লিখুন

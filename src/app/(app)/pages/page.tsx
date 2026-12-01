@@ -43,8 +43,8 @@ export default async function PagesPage({ searchParams }: { searchParams: Promis
 
       {pages.length === 0 ? (
         <div className="card text-center">
-          <p className="text-slate-300">এখনো কোনো পেজ কানেক্ট করা হয়নি।</p>
-          <p className="mt-1 text-sm text-slate-500">শুধু অফিসিয়াল Meta API ব্যবহার করা হয় — আপনার পাসওয়ার্ড আমরা কখনো দেখি না।</p>
+          <p className="text-fg-2">এখনো কোনো পেজ কানেক্ট করা হয়নি।</p>
+          <p className="mt-1 text-sm text-fg-4">শুধু অফিসিয়াল Meta API ব্যবহার করা হয় — আপনার পাসওয়ার্ড আমরা কখনো দেখি না।</p>
           {editable && (
             <a href="/api/meta/connect" className="btn-primary mt-5">
               <Icon name="facebook" className="h-4 w-4" /> Facebook পেজ কানেক্ট করুন
@@ -57,20 +57,20 @@ export default async function PagesPage({ searchParams }: { searchParams: Promis
             <li key={p.id} className="card flex items-center gap-4">
               <PageAvatar name={p.page_name} url={p.page_picture_url} size={48} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-white">{p.page_name}</p>
+                <p className="truncate font-semibold text-fg">{p.page_name}</p>
                 {p.token_status === "active" ? (
-                  <p className="mt-1 flex items-center gap-1.5 text-sm text-emerald-300">
+                  <p className="mt-1 flex items-center gap-1.5 text-sm text-success">
                     <Icon name="check" className="h-4 w-4" /> সংযোগ সক্রিয়
                   </p>
                 ) : (
-                  <p className="mt-1 flex items-center gap-1.5 text-sm text-rose-300">
+                  <p className="mt-1 flex items-center gap-1.5 text-sm text-danger">
                     <Icon name="alert" className="h-4 w-4" /> অনুমতির মেয়াদ শেষ —{" "}
                     <a href="/api/meta/connect" className="font-semibold underline">
                       আবার কানেক্ট করুন
                     </a>
                   </p>
                 )}
-                {p.token_checked_at && <p className="mt-0.5 text-xs text-slate-500">শেষ যাচাই: {formatBst(p.token_checked_at)}</p>}
+                {p.token_checked_at && <p className="mt-0.5 text-xs text-fg-4">শেষ যাচাই: {formatBst(p.token_checked_at)}</p>}
               </div>
               {editable && (
                 <form action={disconnectPageAction}>

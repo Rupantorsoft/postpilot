@@ -33,7 +33,7 @@ export function Sparkline({ values, tone = "brand", label }: { values: number[];
             width={bw}
             height={bh}
             rx={Math.min(2, bw / 2)}
-            fill={v > 0 ? t.stroke : "rgba(255,255,255,0.08)"}
+            fill={v > 0 ? t.stroke : "color-mix(in oklab, var(--color-fg) 8%, transparent)"}
             opacity={v > 0 ? 0.55 + 0.45 * (v / max) : 1}
           />
         );
@@ -72,15 +72,15 @@ export function BarChart({ series, labels, title }: { series: Series[]; labels: 
       </defs>
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="rgba(255,255,255,0.06)" strokeDasharray={t === 0 ? undefined : "3 5"} />
-          <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="fill-slate-500 text-[11px]">
+          <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="color-mix(in oklab, var(--color-fg) 6%, transparent)" strokeDasharray={t === 0 ? undefined : "3 5"} />
+          <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="fill-fg-4 text-[11px]">
             {toBengaliDigits(Math.round(t))}
           </text>
         </g>
       ))}
       {labels.map((l, i) =>
         l ? (
-          <text key={i} x={pad.l + i * slot + slot / 2} y={h - 6} textAnchor="middle" className="fill-slate-500 text-[11px]">
+          <text key={i} x={pad.l + i * slot + slot / 2} y={h - 6} textAnchor="middle" className="fill-fg-4 text-[11px]">
             {l}
           </text>
         ) : null,
@@ -108,7 +108,7 @@ export function Donut({ slices, centerValue, centerLabel }: { slices: Slice[]; c
   return (
     <div className="relative mx-auto h-44 w-44 shrink-0">
       <svg viewBox="0 0 180 180" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="90" cy="90" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="16" />
+        <circle cx="90" cy="90" r={r} fill="none" stroke="color-mix(in oklab, var(--color-fg) 6%, transparent)" strokeWidth="16" />
         {total > 0 &&
           slices
             .filter((s) => s.value > 0)
@@ -133,8 +133,8 @@ export function Donut({ slices, centerValue, centerLabel }: { slices: Slice[]; c
             })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-display text-3xl font-bold text-white">{centerValue}</span>
-        <span className="text-xs text-slate-500">{centerLabel}</span>
+        <span className="font-display text-3xl font-bold text-fg">{centerValue}</span>
+        <span className="text-xs text-fg-4">{centerLabel}</span>
       </div>
     </div>
   );

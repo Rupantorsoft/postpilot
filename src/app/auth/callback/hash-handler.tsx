@@ -65,7 +65,7 @@ export function HashHandler({ next }: { next: string }) {
 
   return (
     <AuthShell title="লগইন হচ্ছে…">
-      <p className="text-center text-slate-400" aria-live="polite" role="status">
+      <p className="text-center text-fg-3" aria-live="polite" role="status">
         একটু অপেক্ষা করুন, আপনার অ্যাকাউন্ট প্রস্তুত করা হচ্ছে…
       </p>
     </AuthShell>

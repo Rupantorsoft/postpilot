@@ -10,6 +10,7 @@ export type AuditAction =
   | "post.publish_failed"
   | "post.delete"
   | "account.delete"
+  | "workspace.create"
   | "meta.deauthorize"
   | "meta.data_deletion";
 

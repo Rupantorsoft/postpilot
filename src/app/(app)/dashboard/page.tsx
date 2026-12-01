@@ -5,7 +5,7 @@ import { requireUser, requireWorkspace } from "@/lib/data/session";
 import { POST_COLUMNS, type PostRow } from "@/lib/posts";
 import { getServerSupabase } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "ড্যাশবোর্ড" };
+export const metadata: Metadata = { title: "ওভারভিউ" };
 
 export default async function DashboardPage() {
   const [user, workspace] = await Promise.all([requireUser(), requireWorkspace()]);
@@ -14,5 +14,5 @@ export default async function DashboardPage() {
     listPages(workspace.id),
     supabase.from("posts").select(POST_COLUMNS).eq("workspace_id", workspace.id).order("updated_at", { ascending: false }).limit(2000),
   ]);
-  return <DashboardView fullName={user.fullName} pages={pages} posts={(data ?? []) as PostRow[]} now={new Date()} />;
+  return <DashboardView fullName={user.fullName} workspaceName={workspace.name} pages={pages} posts={(data ?? []) as PostRow[]} now={new Date()} />;
 }

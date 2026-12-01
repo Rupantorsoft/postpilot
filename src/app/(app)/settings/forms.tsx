@@ -62,7 +62,7 @@ export function DeleteAccountForm({ email }: { email: string }) {
     <form action={action} className="space-y-4">
       <div>
         <label htmlFor="confirmEmail" className="form-label">
-          নিশ্চিত করতে আপনার ইমেইল লিখুন: <span className="font-display text-white">{email}</span>
+          নিশ্চিত করতে আপনার ইমেইল লিখুন: <span className="font-display text-fg">{email}</span>
         </label>
         <input id="confirmEmail" name="confirmEmail" type="email" autoComplete="off" className="form-field" value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>

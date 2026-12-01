@@ -27,7 +27,7 @@ These are choices made while building Phase 1 autonomously. Each one can be revi
   - The app's `/login` is now only a redirect, keeping known parameters and a same-origin `next`. The in-app form stays available when `NEXT_PUBLIC_LOGIN_URL=/login`, for local dev and e2e, because the marketing page can only hand sessions to the production app.
 
 ## Data model
-- **A user gets exactly one workspace in Phase 1** (the first they belong to, their own first). The schema and RLS already support several workspaces and the roles owner, editor and approver. There's no team invite UI yet.
+- **Multiple workspaces.** A user can own up to 10 workspaces (one per brand or client) and switch between them in the sidebar. The active one is kept in the `pp_ws` cookie; membership is re-checked on every request, and a stale cookie falls back to the user's first workspace. Users have no insert grant on `workspaces`, so `createWorkspaceAction` inserts the workspace and owner membership with the service role after checking the user (the same pattern as page connects). Facebook connect always targets the active workspace. There's no team invite UI yet.
 - **The Page token column is protected with column-level grants.** `encrypted_page_token` stays in `social_accounts` as the spec asks. Users can't `select *` on that table, so the app always lists columns explicitly, via `PAGE_COLUMNS`.
 - **Inserts and updates on `social_accounts` go through the service role**, after the server checks the user's membership. Users can only read (without the token column) and delete (disconnect).
 - **The `posts_guard` trigger:**
@@ -62,6 +62,9 @@ These are choices made while building Phase 1 autonomously. Each one can be revi
   2. Write an anonymous `account.delete` entry to the audit log.
   3. Call `auth.admin.deleteUser`; every table cascades from `auth.users`.
   4. Sign out locally and redirect to `/login?deleted=1`, which shows the Bangla confirmation.
+
+- **Light and dark themes.** Colours are semantic tokens (`fg`, `fg-2`…`fg-5`, `canvas`, `surface`, `raised`, `accent`, `success`, `danger`, `warning`) defined in `globals.css` from `--pp-*` variables. Dark is the default; light follows the OS unless the user picks one, stored in the `pp_theme` cookie so the server renders the right theme with no flash. Use these tokens, never `white`/`slate-*`, so new screens work in both themes.
+- **AI Studio** (`/studio`): chat on the left, an editable canvas of Facebook-style post cards on the right (tabs on phones). `/api/studio/chat` streams NDJSON from Claude Opus 5.5 (low effort for speed, server-side refusal fallback). Claude places posts with an `add_post_drafts` tool; the route validates its input, sends the drafts to the canvas, and lets Claude confirm in one more round. The browser keeps the conversation (sent back verbatim and append-only, as preserved thinking requires) in `sessionStorage` per workspace. Canvas cards save as drafts only; nothing is published without the user scheduling it.
 
 ## Designed for later phases
 - **Phase 2 (Brand DNA):** `pages_read_engagement` is already requested. Planned: a `brand_profiles` table (workspace_id, social_account_id, tone, language_mix, topics, best_times jsonb, edited_by), filled by a job that reads `/{page}/posts` and insights. The onboarding step "AI আপনার Brand DNA শিখছে…" is already in place.

@@ -11,13 +11,13 @@ const LABELS: Record<PostStatus, string> = {
 };
 
 const STYLES: Record<PostStatus, string> = {
-  draft: "border-white/15 bg-white/5 text-slate-300",
-  approved: "border-brand-400/30 bg-brand-400/10 text-brand-200",
-  scheduled: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
-  publishing: "border-amber-400/30 bg-amber-400/10 text-amber-200",
-  published: "border-brand-400/40 bg-brand-400/15 text-brand-100",
-  failed: "border-rose-400/40 bg-rose-500/10 text-rose-300",
-  cancelled: "border-white/10 bg-white/[0.03] text-slate-500",
+  draft: "border-fg/15 bg-fg/5 text-fg-2",
+  approved: "border-brand-400/30 bg-brand-400/10 text-accent",
+  scheduled: "border-emerald-400/30 bg-emerald-400/10 text-success",
+  publishing: "border-amber-400/30 bg-amber-400/10 text-warning",
+  published: "border-brand-400/40 bg-brand-400/15 text-accent",
+  failed: "border-rose-400/40 bg-rose-500/10 text-danger",
+  cancelled: "border-fg/10 bg-fg/[0.03] text-fg-4",
 };
 
 export function StatusBadge({ status }: { status: PostStatus }) {

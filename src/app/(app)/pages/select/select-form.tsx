@@ -28,8 +28,8 @@ export function PageSelectForm({ pages }: { pages: Page[] }) {
             <input type="checkbox" name="pageId" value={p.id} defaultChecked={p.canPublish && pages.length === 1} disabled={!p.canPublish} className="h-5 w-5 accent-[#22cdf0]" />
             <PageAvatar name={p.name} url={p.pictureUrl} />
             <span className="flex-1">
-              <span className="block font-semibold text-white">{p.name}</span>
-              {!p.canPublish && <span className="text-xs text-rose-300">এই পেজে পোস্ট করার অনুমতি আপনার নেই</span>}
+              <span className="block font-semibold text-fg">{p.name}</span>
+              {!p.canPublish && <span className="text-xs text-danger">এই পেজে পোস্ট করার অনুমতি আপনার নেই</span>}
             </span>
           </label>
         ))}
