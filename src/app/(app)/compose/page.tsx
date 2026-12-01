@@ -15,7 +15,8 @@ export const metadata: Metadata = { title: "কম্পোজ" };
 export default async function ComposePage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams;
   const workspace = await requireWorkspace();
-  const pages = (await listPages(workspace.id)).filter((p) => p.token_status === "active");
+  const pagesPromise = listPages(workspace.id);
+  pagesPromise.catch(() => {}); // awaited below; avoid an unhandled rejection on early return
 
   if (!canEdit(workspace.role)) {
     return <p className="notice-error">পোস্ট তৈরি করার অনুমতি আপনার নেই।</p>;
@@ -34,6 +35,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     }
   }
   const now = new Date();
+  const pages = (await pagesPromise).filter((p) => p.token_status === "active");
   const locked = post && (post.status === "publishing" || post.status === "published");
 
   return (

@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { Icon, type IconName } from "@/components/icons";
 
 const noop = () => () => {};
 /** true only in the browser (portals need document.body). */
@@ -14,7 +15,6 @@ function useIsClient() {
     () => false,
   );
 }
-import { Icon, type IconName } from "@/components/icons";
 
 type Item = { href: string; label: string; icon: IconName; soon?: boolean };
 
@@ -36,6 +36,17 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
     ],
   },
 ];
+
+/** Tiny spinner shown inside the clicked link until the next page is ready. */
+function PendingDot() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden="true"
+      className={`h-1.5 w-1.5 rounded-full bg-brand-400 transition-opacity duration-150 ${pending ? "animate-pulse opacity-100" : "opacity-0"}`}
+    />
+  );
+}
 
 function useIsActive() {
   const pathname = usePathname();
@@ -71,6 +82,7 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                       className={`h-5 w-5 ${active ? "text-brand-300" : "text-slate-500 group-hover:text-slate-300"}`}
                     />
                     <span className="flex-1">{item.label}</span>
+                    <PendingDot />
                     {item.soon && (
                       <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-500">
                         শীঘ্রই

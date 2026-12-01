@@ -7,25 +7,37 @@ import { getServerSupabase } from "@/lib/supabase/server";
 export type CurrentUser = { id: string; email: string; fullName: string; timezone: string };
 export type WorkspaceContext = { id: string; name: string; role: "owner" | "editor" | "approver" };
 
+type Claims = { sub: string; email: string; meta: { full_name?: string; name?: string } };
+
+/**
+ * Verified session claims for this request. getClaims() checks the JWT
+ * signature locally against the project's cached public keys (ES256), so
+ * unlike getUser() it costs no network round trip to Supabase.
+ */
+const getClaims = cache(async (): Promise<Claims> => {
+  const supabase = await getServerSupabase();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) redirect("/login");
+  return { sub: claims.sub, email: (claims.email as string | undefined) ?? "", meta: (claims.user_metadata as Claims["meta"]) ?? {} };
+});
+
 /** Data access layer: the signed-in user, or a redirect to /login. */
 export const requireUser = cache(async (): Promise<CurrentUser> => {
+  const claims = await getClaims();
   const supabase = await getServerSupabase();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) redirect("/login");
-  const user = data.user;
-  const { data: profile } = await supabase.from("profiles").select("full_name, timezone").eq("id", user.id).maybeSingle();
-  const meta = user.user_metadata as { full_name?: string; name?: string } | undefined;
+  const { data: profile } = await supabase.from("profiles").select("full_name, timezone").eq("id", claims.sub).maybeSingle();
   return {
-    id: user.id,
-    email: user.email ?? "",
-    fullName: profile?.full_name || meta?.full_name || meta?.name || (user.email ?? "").split("@")[0],
+    id: claims.sub,
+    email: claims.email,
+    fullName: profile?.full_name || claims.meta.full_name || claims.meta.name || claims.email.split("@")[0],
     timezone: profile?.timezone ?? "Asia/Dhaka",
   };
 });
 
 /** The user's current workspace (Phase 1: the first one they belong to, owned first). */
 export const requireWorkspace = cache(async (): Promise<WorkspaceContext> => {
-  const user = await requireUser();
+  const user = { id: (await getClaims()).sub };
   const supabase = await getServerSupabase();
   const { data } = await supabase
     .from("workspace_members")

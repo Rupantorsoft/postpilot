@@ -36,8 +36,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   const workspace = await requireWorkspace();
   const supabase = await getServerSupabase();
-  const pages = await listPages(workspace.id);
-  const pageNames = new Map(pages.map((p) => [p.id, p.page_name]));
+  const pagesPromise = listPages(workspace.id);
 
   const days = view === "month" ? monthGrid(day) : view === "week" ? weekDays(day) : [];
   let query = supabase.from("posts").select(POST_COLUMNS).eq("workspace_id", workspace.id);
@@ -48,7 +47,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     const to = dhakaDayStart(addDaysToKey(days[days.length - 1], 1)).toISOString();
     query = query.gte("scheduled_at", from).lt("scheduled_at", to).order("scheduled_at");
   }
-  const { data } = await query;
+  const [{ data }, pages] = await Promise.all([query, pagesPromise]);
+  const pageNames = new Map(pages.map((p) => [p.id, p.page_name]));
   const posts = (data ?? []) as PostRow[];
 
   const byDay = new Map<string, PostRow[]>();

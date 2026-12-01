@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
@@ -10,7 +11,7 @@ import { publicEnv } from "@/lib/env";
  * Cookie writes are ignored when called from a Server Component; the proxy
  * refreshes the session on every request instead.
  */
-export async function getServerSupabase(): Promise<SupabaseClient> {
+export const getServerSupabase = cache(async (): Promise<SupabaseClient> => {
   const cookieStore = await cookies();
   return createServerClient(publicEnv.supabaseUrl, publicEnv.supabasePublishableKey, {
     cookies: {
@@ -24,4 +25,4 @@ export async function getServerSupabase(): Promise<SupabaseClient> {
       },
     },
   });
-}
+});

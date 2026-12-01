@@ -9,8 +9,9 @@ import { safeNextPath } from "@/lib/auth/routes";
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   const supabase = await getServerSupabase();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return NextResponse.redirect(new URL("/login", origin));
+  // getClaims verifies the session locally (no round trip to Supabase).
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims?.sub) return NextResponse.redirect(new URL("/login", origin));
 
   const next = safeNextPath(request.nextUrl.searchParams.get("next"), "");
   if (next) return NextResponse.redirect(new URL(next, origin));
