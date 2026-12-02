@@ -2,168 +2,85 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
 import { Icon, type IconName } from "@/components/icons";
 
-const noop = () => () => {};
-/** true only in the browser (portals need document.body). */
-function useIsClient() {
-  return useSyncExternalStore(
-    noop,
-    () => true,
-    () => false,
-  );
-}
+type Item = { href: string; label: string; short?: string; icon: IconName };
 
-type Item = { href: string; label: string; icon: IconName; soon?: boolean };
-
-const SECTIONS: Array<{ title: string; items: Item[] }> = [
-  {
-    title: "প্রধান",
-    items: [
-      { href: "/dashboard", label: "ওভারভিউ", icon: "home" },
-      { href: "/studio", label: "AI স্টুডিও", icon: "spark" },
-      { href: "/compose", label: "কম্পোজ", icon: "compose" },
-      { href: "/calendar", label: "ক্যালেন্ডার", icon: "calendar" },
-    ],
-  },
-  {
-    title: "ওয়ার্কস্পেস",
-    items: [
-      { href: "/pages", label: "Facebook পেজ", icon: "facebook" },
-      { href: "/workspaces", label: "সব ওয়ার্কস্পেস", icon: "layers" },
-      { href: "/settings", label: "সেটিংস", icon: "settings" },
-    ],
-  },
+/** Only the daily destinations. Settings, all workspaces and "my posts" live in the profile menu; compose is the "নতুন পোস্ট" button. */
+const ITEMS: Item[] = [
+  { href: "/dashboard", label: "ওভারভিউ", icon: "home" },
+  { href: "/studio", label: "AI স্টুডিও", short: "স্টুডিও", icon: "spark" },
+  { href: "/calendar", label: "ক্যালেন্ডার", icon: "calendar" },
+  { href: "/pages", label: "পেজ", icon: "facebook" },
 ];
-
-/** Tiny spinner shown inside the clicked link until the next page is ready. */
-function PendingDot() {
-  const { pending } = useLinkStatus();
-  return (
-    <span
-      aria-hidden="true"
-      className={`h-1.5 w-1.5 rounded-full bg-brand-400 transition-opacity duration-150 ${pending ? "animate-pulse opacity-100" : "opacity-0"}`}
-    />
-  );
-}
 
 function useIsActive() {
   const pathname = usePathname();
   return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+/** Dims the clicked tab until the next page is ready, so a slow click still feels answered. */
+function Pending({ children }: { children: React.ReactNode }) {
+  const { pending } = useLinkStatus();
+  return <span className={`contents ${pending ? "[&>*]:animate-pulse" : ""}`}>{children}</span>;
+}
+
+/** Desktop: a segmented pill in the middle of the top bar. */
+export function TopNav() {
   const isActive = useIsActive();
   return (
-    <nav aria-label="প্রধান নেভিগেশন" className="space-y-5">
-      {SECTIONS.map((section) => (
-        <div key={section.title}>
-          <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-fg-5 uppercase">
-            {section.title}
-          </p>
-          <ul className="space-y-0.5">
-            {section.items.map((item) => {
-              const active = isActive(item.href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={onNavigate}
-                    aria-current={active ? "page" : undefined}
-                    className={`group flex items-center gap-3 rounded-xl border px-3 py-2 text-[15px] transition ${
-                      active
-                        ? "border-brand-400/25 bg-brand-400/[0.08] font-semibold text-fg shadow-[0_0_24px_-14px_rgba(34,205,240,0.7)]"
-                        : "border-transparent text-fg-3 hover:bg-fg/[0.04] hover:text-fg"
-                    }`}
-                  >
-                    <Icon
-                      name={item.icon}
-                      className={`h-5 w-5 ${active ? "text-accent" : "text-fg-4 group-hover:text-fg-2"}`}
-                    />
-                    <span className="flex-1">{item.label}</span>
-                    <PendingDot />
-                    {item.soon && (
-                      <span className="rounded-md border border-fg/10 px-1.5 py-0.5 text-[10px] text-fg-4">
-                        শীঘ্রই
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+    <nav aria-label="প্রধান নেভিগেশন" className="hidden lg:block">
+      <ul className="flex items-center gap-0.5 rounded-full border border-fg/[0.07] bg-fg/[0.03] p-1">
+        {ITEMS.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm transition ${
+                  active ? "bg-surface font-semibold text-fg shadow-sm ring-1 ring-fg/10" : "text-fg-3 hover:bg-fg/[0.05] hover:text-fg"
+                }`}
+              >
+                <Pending>
+                  <Icon name={item.icon} className={`hidden h-4 w-4 xl:block ${active ? "text-accent" : "text-fg-4"}`} />
+                  <span>{item.label}</span>
+                </Pending>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }
 
-/** Mobile: menu button + slide-in drawer holding the same sidebar content. */
-export function MobileDrawer({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const isClient = useIsClient();
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    panelRef.current?.querySelector<HTMLElement>("a, button")?.focus();
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open]);
-
+/** Phone and tablet: the same four tabs as an even row under the bar. */
+export function MobileNav() {
+  const isActive = useIsActive();
   return (
-    <>
-      <button
-        type="button"
-        className="icon-chip text-fg-2 hover:text-fg lg:hidden"
-        aria-label="মেনু খুলুন"
-        aria-expanded={open}
-        aria-controls="mobile-drawer"
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="menu" />
-      </button>
-      {isClient &&
-        createPortal(
-          <div
-            className={`fixed inset-0 z-50 lg:hidden ${open ? "" : "pointer-events-none"}`}
-            aria-hidden={!open}
-          >
-            <div
-              className={`absolute inset-0 bg-canvas/70 backdrop-blur-sm transition-opacity ${open ? "opacity-100" : "opacity-0"}`}
-              onClick={() => setOpen(false)}
-            />
-            <div
-              id="mobile-drawer"
-              ref={panelRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="মেনু"
-              className={`absolute inset-y-0 left-0 flex w-[min(20rem,85vw)] flex-col p-3 transition-transform duration-300 ${open ? "translate-x-0" : "-translate-x-full"}`}
-              onClick={(e) => {
-                if ((e.target as HTMLElement).closest("a")) setOpen(false);
-              }}
-            >
-              <button
-                type="button"
-                className="icon-chip absolute top-6 right-6 z-10 text-fg-3 hover:text-fg"
-                aria-label="মেনু বন্ধ করুন"
-                onClick={() => setOpen(false)}
+    <nav aria-label="প্রধান নেভিগেশন" className="px-3 pb-2 lg:hidden">
+      <ul className="mx-auto grid max-w-lg grid-cols-4 gap-1 rounded-xl border border-fg/[0.07] bg-fg/[0.03] p-0.5">
+        {ITEMS.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center justify-center gap-1.5 rounded-[10px] px-1 py-1.5 text-[12px] transition ${
+                  active ? "bg-surface font-semibold text-fg shadow-sm ring-1 ring-fg/10" : "text-fg-3 hover:text-fg"
+                }`}
               >
-                <Icon name="x" />
-              </button>
-              {children}
-            </div>
-          </div>,
-          document.body,
-        )}
-    </>
+                <Pending>
+                  <Icon name={item.icon} className={`hidden h-4 w-4 min-[400px]:block ${active ? "text-accent" : "text-fg-4"}`} />
+                  <span className="truncate">{item.short ?? item.label}</span>
+                </Pending>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

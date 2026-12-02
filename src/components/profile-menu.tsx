@@ -11,8 +11,6 @@ type Props = {
   email: string;
   initials: string;
   theme: ThemePref;
-  /** "header": avatar button, menu opens below. "sidebar": full user card, menu opens above. */
-  variant: "header" | "sidebar";
 };
 
 const LINKS: Array<{ href: string; label: string; icon: IconName }> = [
@@ -22,7 +20,8 @@ const LINKS: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/calendar?view=list", label: "আমার পোস্ট", icon: "calendar" },
 ];
 
-export function ProfileMenu({ name, email, initials, theme, variant }: Props) {
+/** Avatar button in the top bar; the menu opens below it. */
+export function ProfileMenu({ name, email, initials, theme }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -66,7 +65,7 @@ export function ProfileMenu({ name, email, initials, theme, variant }: Props) {
   );
 
   return (
-    <div ref={root} className={`relative ${variant === "sidebar" ? "w-full" : ""}`}>
+    <div ref={root} className="relative">
       <button
         ref={button}
         type="button"
@@ -74,27 +73,10 @@ export function ProfileMenu({ name, email, initials, theme, variant }: Props) {
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((v) => !v)}
-        className={
-          variant === "header"
-            ? "flex items-center rounded-full ring-2 ring-transparent transition hover:ring-brand-400/40 focus-visible:ring-brand-400"
-            : `flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${
-                open ? "border-brand-400/30 bg-brand-400/[0.06]" : "border-fg/[0.06] bg-fg/[0.02] hover:border-fg/15 hover:bg-fg/[0.04]"
-              }`
-        }
+        className="flex items-center rounded-full ring-2 ring-transparent transition hover:ring-brand-400/40 focus-visible:ring-brand-400"
       >
         <span className="sr-only">অ্যাকাউন্ট মেনু</span>
-        {variant === "header" ? (
-          avatar("h-9 w-9 text-xs")
-        ) : (
-          <>
-            {avatar("h-10 w-10 text-sm")}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-fg">{name}</span>
-              <span className="block truncate text-xs text-fg-4">{email}</span>
-            </span>
-            <Icon name="arrow-up" className={`h-4 w-4 text-fg-4 transition-transform ${open ? "" : "rotate-180"}`} />
-          </>
-        )}
+        {avatar("h-9 w-9 text-xs")}
       </button>
 
       <div
@@ -102,9 +84,7 @@ export function ProfileMenu({ name, email, initials, theme, variant }: Props) {
         role="menu"
         aria-label="অ্যাকাউন্ট"
         hidden={!open}
-        className={`absolute z-50 w-64 overflow-hidden rounded-2xl border border-fg/10 bg-raised/95 p-1.5 shadow-[var(--pp-shadow-pop)] backdrop-blur-xl ${
-          variant === "header" ? "top-full right-0 mt-2" : "bottom-full left-0 mb-2 w-full"
-        }`}
+        className="absolute top-full right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-fg/10 bg-raised/95 p-1.5 shadow-[var(--pp-shadow-pop)] backdrop-blur-xl"
       >
         <div className="flex items-center gap-3 px-3 py-3">
           {avatar("h-10 w-10 text-sm")}

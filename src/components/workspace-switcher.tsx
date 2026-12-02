@@ -48,7 +48,7 @@ function Row({ ws, active }: { ws: SwitcherWorkspace; active: boolean }) {
   );
 }
 
-/** Sidebar control to see every workspace (project) and jump between them. */
+/** Top-bar control to see every workspace (project) and jump between them. */
 export function WorkspaceSwitcher({ workspaces, activeId }: { workspaces: SwitcherWorkspace[]; activeId: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -76,16 +76,15 @@ export function WorkspaceSwitcher({ workspaces, activeId }: { workspaces: Switch
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((v) => !v)}
-        className={`flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition ${
+        title={active.name}
+        className={`flex min-w-0 max-w-[15rem] items-center gap-2.5 rounded-full border py-1 pr-2.5 pl-1 text-left transition ${
           open ? "border-brand-400/30 bg-brand-400/[0.06]" : "border-fg/[0.07] bg-fg/[0.02] hover:border-fg/15 hover:bg-fg/[0.04]"
         }`}
       >
-        <WorkspaceTile id={active.id} name={active.name} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[11px] font-medium text-fg-4">ওয়ার্কস্পেস</span>
-          <span className="block truncate text-sm font-semibold text-fg">{active.name}</span>
-        </span>
-        <Icon name="chevrons" className="h-4 w-4 text-fg-4" />
+        <WorkspaceTile id={active.id} name={active.name} size="sm" />
+        <span className="sr-only">ওয়ার্কস্পেস: </span>
+        <span className="hidden min-w-0 truncate text-sm font-semibold text-fg sm:block lg:hidden xl:block">{active.name}</span>
+        <Icon name="chevrons" className="h-4 w-4 shrink-0 text-fg-4" />
       </button>
 
       <div
@@ -93,7 +92,7 @@ export function WorkspaceSwitcher({ workspaces, activeId }: { workspaces: Switch
         role="menu"
         aria-label="ওয়ার্কস্পেস বদলান"
         hidden={!open}
-        className="absolute top-full right-0 left-0 z-50 mt-2 rounded-2xl border border-fg/10 bg-raised/95 p-1.5 shadow-[var(--pp-shadow-pop)] backdrop-blur-xl"
+        className="absolute top-full left-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-fg/10 bg-raised/95 p-1.5 shadow-[var(--pp-shadow-pop)] backdrop-blur-xl"
       >
         <p className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider text-fg-5 uppercase">আপনার ওয়ার্কস্পেস</p>
         <div className="max-h-72 overflow-y-auto">
