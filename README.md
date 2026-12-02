@@ -1,6 +1,6 @@
 # Post Pilot
 
-AI social media autopilot for Bangladeshi small businesses, F-commerce sellers and creators. Live at **https://postpilot.rupantorsoft.com**. Marketing site and signup: https://rupantorsoft.com/saas/postpilot.
+AI social media autopilot for Bangladeshi small businesses, F-commerce sellers and creators. Live at **https://rupantorsoft.com/postpilot**. Marketing site and signup: https://rupantorsoft.com/saas/postpilot.
 
 **Phase 1** (this repo today) covers:
 
@@ -22,7 +22,7 @@ Stack: Next.js 16 (App Router, TypeScript strict), Tailwind CSS 4, Supabase (`@s
 ```bash
 npm ci
 cp .env.example .env.local    # then fill in the blanks (see below)
-npm run dev                   # http://localhost:3000
+npm run dev                   # http://localhost:3000/postpilot
 ```
 
 | Variable | What it is |
@@ -36,7 +36,7 @@ npm run dev                   # http://localhost:3000
 | `GEMINI_API_KEY` | Optional. A Google AI Studio API key; turns on the AI Studio chat (`gemini-3.5-flash-lite`). `Google_AI_Studio_API_KEY` also works. Without it, the studio says AI is coming soon and the canvas still works. Mark it **Sensitive**. |
 | `AI_MONTHLY_TOKEN_LIMIT` | Optional. AI tokens each user may spend per month in the AI Studio chat. Default `100000`. Set `profiles.ai_monthly_token_limit` to give one user a different allowance. |
 | `NEXT_PUBLIC_LOGIN_URL` | Where people log in. Default `https://rupantorsoft.com/saas/postpilot/login/` (the page lives in the marketing-site repo). Set it to `/login` locally and in e2e to keep the in-app login form, because the marketing page always hands the session to the production callback. |
-| `NEXT_PUBLIC_APP_URL` | `https://postpilot.rupantorsoft.com` in production, `http://localhost:3000` locally. Used to build the Facebook OAuth redirect URI. |
+| `NEXT_PUBLIC_APP_URL` | `https://rupantorsoft.com/postpilot` in production, `http://localhost:3000/postpilot` locally. Used to build the Facebook OAuth redirect URI. |
 | `META_GRAPH_BASE_URL` / `META_OAUTH_DIALOG_BASE_URL` | Optional. Only set by the e2e tests, to point at the mock Graph server. |
 
 To test Facebook Login locally, add `http://localhost:3000/api/meta/callback` to the Meta app's **Valid OAuth Redirect URIs** (development mode only).
@@ -101,18 +101,12 @@ Before you push, check for other triggers on `auth.users`: run `select tgname fr
 
 1. Import `Rupantorsoft/postpilot` in Vercel (framework: Next.js).
 2. Add every variable from `.env.example` to the Production environment. Mark `SUPABASE_SECRET_KEY`, `META_APP_SECRET`, `TOKEN_ENCRYPTION_KEY` and `CRON_SECRET` as **Sensitive**.
-3. `vercel.json` registers the cron `* * * * *` → `/api/cron/publish`. **Running a cron every minute needs a Vercel Pro plan.** On Hobby, crons run at most once a day. The alternative is calling the endpoint every minute from an external scheduler (for example cron-job.org or a GitHub Actions schedule) with the `Authorization: Bearer $CRON_SECRET` header.
-4. Domain: add `postpilot.rupantorsoft.com` under Project → Domains.
+3. No Vercel cron: the Hobby plan runs crons at most once a day. Supabase `pg_cron` calls `/postpilot/api/cron/publish` every minute instead; see "Publisher schedule".
+4. No domain of its own. The app is built with `basePath: "/postpilot"` (`src/lib/base-path.ts`) and served at **https://rupantorsoft.com/postpilot** by the website's Vercel project, which rewrites `/postpilot/:path*` to `https://postpilot-roan.vercel.app/postpilot/:path*` (`vercel.json` in the website repo). The app's own address shows nothing at `/`; open `/postpilot`.
 
-### DNS
+### Paths and the base path
 
-At the DNS provider for `rupantorsoft.com`:
-
-| Type | Name | Value |
-| --- | --- | --- |
-| CNAME | `postpilot` | `cname.vercel-dns.com` |
-
-The marketing site (`rupantorsoft.com`, GitHub Pages) is unaffected.
+`<Link>`, `router.*` and `redirect()` add `/postpilot` automatically. Everything else must use `withBase()`: `fetch`, `window.location`, plain `<a>` and `<form action>`, `next/image` `src` and metadata icons. Route handlers redirect with `redirectInApp()`, which sends a relative `Location`, because behind the rewrite the request host is `postpilot-roan.vercel.app` rather than rupantorsoft.com.
 
 ---
 
@@ -121,18 +115,18 @@ The marketing site (`rupantorsoft.com`, GitHub Pages) is unaffected.
 People log in at **https://rupantorsoft.com/saas/postpilot/login/**, a static page in the marketing-site repo (`saas/postpilot/login/index.html` + `assets/js/login.js`), styled like the signup page.
 
 1. It signs in with supabase-js (implicit flow, nothing stored on rupantorsoft.com).
-2. It opens `https://postpilot.rupantorsoft.com/auth/callback#access_token=…&refresh_token=…`, the same hand-off the signup page and email links already use. The app stores the session in its cookies and strips the fragment.
+2. It opens `https://rupantorsoft.com/postpilot/auth/callback#access_token=…&refresh_token=…`, the same hand-off the signup page and email links already use. The app stores the session in its cookies and strips the fragment.
 3. Google login uses `redirectTo` = the app callback.
 
 In the app, `/login` and every signed-out redirect go to that page. They keep only `email`, `registered`, `reset`, `deleted` and a same-origin `next`. Password reset stays in the app (`/auth/reset`), and the page links to it.
 
 ## Supabase dashboard checklist
 
-- [ ] **Authentication → URL Configuration → Site URL** = `https://postpilot.rupantorsoft.com`
+- [ ] **Authentication → URL Configuration → Site URL** = `https://rupantorsoft.com/postpilot`
 - [ ] **Redirect URLs** include:
-  - `https://postpilot.rupantorsoft.com/auth/callback`
-  - `https://postpilot.rupantorsoft.com/auth/callback?next=*` (password reset)
-  - `http://localhost:3000/auth/callback` (local development)
+  - `https://rupantorsoft.com/postpilot/auth/callback`
+  - `https://rupantorsoft.com/postpilot/auth/callback?next=*` (password reset)
+  - `http://localhost:3000/postpilot/auth/callback` (local development)
 - [ ] **Providers → Google** enabled. Set the client ID and secret from Google Cloud. In Google Cloud, the authorised redirect URI is `https://byekvckxvsqsxpsiefzl.supabase.co/auth/v1/callback`.
 - [ ] **Email → SMTP Settings**: a custom SMTP server is configured, because the built-in sender is heavily rate-limited. Use for example Resend, Amazon SES, Brevo or Zoho, sending from `no-reply@rupantorsoft.com` with SPF and DKIM on the domain.
 - [ ] **Email Templates** in Bangla: Confirm signup, Reset password, Magic link, Change email. Keep `{{ .ConfirmationURL }}` in each. Suggested subjects:
@@ -151,13 +145,13 @@ App: Post Pilot (Business type). Product: **Facebook Login for Business**, or Fa
 ### Basic settings
 - [ ] App domains: `rupantorsoft.com`, `postpilot.rupantorsoft.com`
 - [ ] **Privacy Policy URL**: https://rupantorsoft.com/privacy
-- [ ] **User data deletion**: choose "Data deletion instructions URL" = https://rupantorsoft.com/data-deletion, **or** "Data deletion callback URL" = `https://postpilot.rupantorsoft.com/api/meta/data-deletion`. The callback is implemented and returns `{ url, confirmation_code }`. Its status page is `/deletion-status?code=…`.
+- [ ] **User data deletion**: choose "Data deletion instructions URL" = https://rupantorsoft.com/data-deletion, **or** "Data deletion callback URL" = `https://rupantorsoft.com/postpilot/api/meta/data-deletion`. The callback is implemented and returns `{ url, confirmation_code }`. Its status page is `/deletion-status?code=…`.
 - [ ] Terms of Service URL (if one exists on the site), app icon (1024×1024), category: Business and Pages.
 - [ ] Business verification for Rupantorsoft is complete.
 
 ### Facebook Login settings
-- [ ] Valid OAuth Redirect URIs: `https://postpilot.rupantorsoft.com/api/meta/callback`
-- [ ] **Deauthorize callback URL**: `https://postpilot.rupantorsoft.com/api/meta/deauthorize`
+- [ ] Valid OAuth Redirect URIs: `https://rupantorsoft.com/postpilot/api/meta/callback`
+- [ ] **Deauthorize callback URL**: `https://rupantorsoft.com/postpilot/api/meta/deauthorize`
 - [ ] Enforce HTTPS, Strict Mode on, client OAuth login **off**, web OAuth login on.
 
 ### Permissions and justification text
@@ -205,16 +199,16 @@ e2e/                          Playwright + mock Graph API server
 
 ## Publisher schedule
 
-Scheduled posts are published by `GET /api/cron/publish`, which must run every minute. Vercel Hobby only allows daily cron jobs, so Supabase calls it with `pg_cron` + `pg_net`. Migration `20261202000004` creates the key that call sends (`public.cron_keys`, readable only by the service role). After deploying, run this once in the Supabase SQL editor with the app's domain:
+Scheduled posts are published by `GET /api/cron/publish`, which must run every minute. Vercel Hobby only allows daily cron jobs, so Supabase calls it with `pg_cron` + `pg_net`. Migration `20261202000004` creates the key that call sends (`public.cron_keys`, readable only by the service role). After deploying, run this once in the Supabase SQL editor (it calls the app's own Vercel address directly):
 
 ```sql
 select cron.schedule('postpilot-publish', '* * * * *', $$
   select net.http_get(
-    url := 'https://<app-domain>/api/cron/publish',
+    url := 'https://postpilot-roan.vercel.app/postpilot/api/cron/publish',
     headers := jsonb_build_object('Authorization', 'Bearer ' || (select secret from public.cron_keys where name = 'publisher')),
     timeout_milliseconds := 60000
   )
 $$);
 ```
 
-To change the domain later, run the same statement again; `cron.schedule` replaces a job with the same name. On Vercel Pro you can instead add `"crons": [{ "path": "/api/cron/publish", "schedule": "* * * * *" }]` to `vercel.json` and set `CRON_SECRET`.
+To change the domain later, run the same statement again; `cron.schedule` replaces a job with the same name. On Vercel Pro you can instead add `"crons": [{ "path": "/postpilot/api/cron/publish", "schedule": "* * * * *" }]` to `vercel.json` and set `CRON_SECRET`.

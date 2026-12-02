@@ -8,6 +8,7 @@ import type { TokenBudget } from "@/lib/ai";
 import { TokenBar, formatReset, formatTokens } from "@/components/token-meter";
 import type { PostRow, PostStatus } from "@/lib/posts";
 import { addDaysToKey, dhakaDayKey, formatBst, formatBstTime, toBengaliDigits } from "@/lib/time";
+import { withBase } from "@/lib/base-path";
 
 const SHORT_DATE = new Intl.DateTimeFormat("bn-BD", { day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
 const HOUR = new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Dhaka" });
@@ -326,7 +327,7 @@ export function DashboardView({
             <Icon name="alert" className="h-4 w-4 shrink-0" />
             {expired.map((p) => p.page_name).join(", ")} — Facebook অনুমতির মেয়াদ শেষ। শিডিউল করা পোস্ট পাবলিশ হবে না।
           </span>
-          <a href="/api/meta/connect" className="btn-danger btn-sm">
+          <a href={withBase("/api/meta/connect")} className="btn-danger btn-sm">
             আবার কানেক্ট করুন
           </a>
         </div>

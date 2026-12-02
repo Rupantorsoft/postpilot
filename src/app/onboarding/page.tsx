@@ -9,6 +9,7 @@ import { PageAvatar } from "@/components/page-avatar";
 import { listPages } from "@/lib/data/pages";
 import { requireUser, requireWorkspace } from "@/lib/data/session";
 import { toBengaliDigits } from "@/lib/time";
+import { withBase } from "@/lib/base-path";
 
 export const metadata: Metadata = { title: "শুরু করুন" };
 
@@ -89,7 +90,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
                     <Link href="/onboarding?step=dna" className="btn-primary">
                       পরের ধাপ
                     </Link>
-                    <a href="/api/meta/connect?return=/onboarding" className="btn-ghost">
+                    <a href={withBase("/api/meta/connect?return=/onboarding")} className="btn-ghost">
                       আরও পেজ যোগ করুন
                     </a>
                   </div>
@@ -100,7 +101,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
                     Facebook-এ লগইন করে যে পেজগুলো Post Pilot ম্যানেজ করবে সেগুলো বেছে নিন। আমরা শুধু পেজের তালিকা দেখা, এনগেজমেন্ট পড়া এবং আপনার অনুমোদিত পোস্ট
                     পাবলিশ করার অনুমতি চাই।
                   </p>
-                  <a href="/api/meta/connect?return=/onboarding" className="btn-primary w-full py-3 sm:w-auto">
+                  <a href={withBase("/api/meta/connect?return=/onboarding")} className="btn-primary w-full py-3 sm:w-auto">
                     <Icon name="facebook" className="h-5 w-5" /> Facebook পেজ কানেক্ট করুন
                   </a>
                   <p>

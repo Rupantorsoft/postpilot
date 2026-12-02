@@ -9,6 +9,7 @@ import { listPages } from "@/lib/data/pages";
 import { canEdit, requireWorkspace } from "@/lib/data/session";
 import { formatBst } from "@/lib/time";
 import { ConfirmButton } from "@/components/confirm-button";
+import { withBase } from "@/lib/base-path";
 
 export const metadata: Metadata = { title: "পেজসমূহ" };
 
@@ -29,7 +30,7 @@ export default async function PagesPage({ searchParams }: { searchParams: Promis
               {pages.length > 0 && (
                 <CheckTokensForm />
               )}
-              <a href="/api/meta/connect" className="btn-primary btn-sm">
+              <a href={withBase("/api/meta/connect")} className="btn-primary btn-sm">
                 <Icon name="facebook" className="h-4 w-4" /> Facebook পেজ কানেক্ট করুন
               </a>
             </>
@@ -44,7 +45,7 @@ export default async function PagesPage({ searchParams }: { searchParams: Promis
           <p className="text-fg-2">এখনো কোনো পেজ কানেক্ট করা হয়নি।</p>
           <p className="mt-1 text-sm text-fg-4">শুধু অফিসিয়াল Meta API ব্যবহার করা হয় — আপনার পাসওয়ার্ড আমরা কখনো দেখি না।</p>
           {editable && (
-            <a href="/api/meta/connect" className="btn-primary mt-5">
+            <a href={withBase("/api/meta/connect")} className="btn-primary mt-5">
               <Icon name="facebook" className="h-4 w-4" /> Facebook পেজ কানেক্ট করুন
             </a>
           )}
@@ -63,7 +64,7 @@ export default async function PagesPage({ searchParams }: { searchParams: Promis
                 ) : (
                   <p className="mt-1 flex items-center gap-1.5 text-sm text-danger">
                     <Icon name="alert" className="h-4 w-4" /> অনুমতির মেয়াদ শেষ —{" "}
-                    <a href="/api/meta/connect" className="font-semibold underline">
+                    <a href={withBase("/api/meta/connect")} className="font-semibold underline">
                       আবার কানেক্ট করুন
                     </a>
                   </p>

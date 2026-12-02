@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { translateAuthError } from "@/lib/auth/errors";
 import { getBrowserSupabase } from "@/lib/supabase/client";
+import { withBase } from "@/lib/base-path";
 
 export function UpdatePasswordForm() {
   const [password, setPassword] = useState("");
@@ -30,7 +31,7 @@ export function UpdatePasswordForm() {
     }
     const email = data.user?.email ?? "";
     await supabase.auth.signOut();
-    window.location.replace(`/login?reset=1${email ? `&email=${encodeURIComponent(email)}` : ""}`);
+    window.location.replace(withBase(`/login?reset=1${email ? `&email=${encodeURIComponent(email)}` : ""}`));
   }
 
   return (

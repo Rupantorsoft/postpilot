@@ -7,6 +7,7 @@ import { GoogleIcon } from "@/components/auth/auth-shell";
 import { translateAuthError } from "@/lib/auth/errors";
 import { SIGNUP_URL } from "@/lib/env";
 import { getBrowserSupabase } from "@/lib/supabase/client";
+import { withBase } from "@/lib/base-path";
 
 type Props = { initialEmail: string; registered: boolean; passwordReset: boolean; accountDeleted: boolean; next: string };
 
@@ -36,7 +37,7 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
   async function onGoogle() {
     setError(null);
     setBusy("google");
-    const redirectTo = `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`;
+    const redirectTo = `${window.location.origin}${withBase("/auth/callback")}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
     const { error: err } = await getBrowserSupabase().auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
     if (err) {
       setError(translateAuthError(err));

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { Hind_Siliguri, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
+import { withBase } from "@/lib/base-path";
 
 const hind = Hind_Siliguri({
   subsets: ["bengali", "latin"],
@@ -15,7 +16,7 @@ const space = Space_Grotesk({ subsets: ["latin"], weight: ["500", "700"], variab
 export const metadata: Metadata = {
   title: { default: "Post Pilot — Rupantorsoft", template: "%s · Post Pilot" },
   description: "Post Pilot — বাংলাদেশি ব্যবসার জন্য AI সোশ্যাল মিডিয়া অটোপাইলট।",
-  icons: { icon: "/brand/logo-96.webp" },
+  icons: { icon: withBase("/brand/logo-96.webp") },
   robots: { index: false, follow: false },
 };
 

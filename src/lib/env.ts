@@ -8,7 +8,7 @@ export const publicEnv = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://byekvckxvsqsxpsiefzl.supabase.co",
   supabasePublishableKey:
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_VwRu4JqHhKPxVYHYRCfQpA_146IWT-e",
-  appUrl: (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, ""),
+  appUrl: (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000/postpilot").replace(/\/$/, ""),
   /**
    * Where people log in. Production uses the page on the marketing site; a
    * value starting with "/" (e.g. "/login" in local dev and e2e) keeps the

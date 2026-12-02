@@ -6,6 +6,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { ThemeSegment } from "@/components/theme-toggle";
 import { UserAvatar } from "@/components/user-avatar";
 import type { ThemePref } from "@/lib/theme";
+import { withBase } from "@/lib/base-path";
 
 type Props = {
   name: string;
@@ -107,7 +108,7 @@ export function ProfileMenu({ name, email, initials, avatarUrl, theme }: Props) 
           <ThemeSegment initial={theme} />
         </div>
         <div className="my-1 h-px bg-fg/[0.06]" />
-        <form action="/auth/signout" method="post">
+        <form action={withBase("/auth/signout")} method="post">
           <button
             type="submit"
             role="menuitem"

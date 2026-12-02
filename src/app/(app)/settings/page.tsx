@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { userInitials } from "@/components/user-avatar";
 import { listPages } from "@/lib/data/pages";
 import { requireUser, requireWorkspace } from "@/lib/data/session";
+import { withBase } from "@/lib/base-path";
 
 export const metadata: Metadata = { title: "সেটিংস" };
 
@@ -45,7 +46,7 @@ export default async function SettingsPage() {
                 {p.token_status === "active" ? (
                   <span className="text-sm text-success">সক্রিয়</span>
                 ) : (
-                  <a href="/api/meta/connect" className="text-sm font-semibold text-danger underline">
+                  <a href={withBase("/api/meta/connect")} className="text-sm font-semibold text-danger underline">
                     আবার কানেক্ট করুন
                   </a>
                 )}

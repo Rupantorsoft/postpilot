@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { redirectInApp } from "@/lib/redirect-in-app";
 import { publicEnv } from "@/lib/env";
 
 /**
@@ -9,7 +10,7 @@ import { publicEnv } from "@/lib/env";
  * session and bounce the user back to the dashboard.
  */
 async function signOut(request: NextRequest) {
-  const response = NextResponse.redirect(new URL("/login", request.nextUrl.origin), { status: 303 });
+  const response = redirectInApp("/login", 303);
   const supabase = createServerClient(publicEnv.supabaseUrl, publicEnv.supabasePublishableKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),

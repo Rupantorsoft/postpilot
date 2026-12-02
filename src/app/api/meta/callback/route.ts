@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
+import { redirectInApp } from "@/lib/redirect-in-app";
 import { GraphError } from "@/lib/meta/graph";
 import { PENDING_COOKIE, STATE_COOKIE, cookieOptions, openCookie, sealCookie, type OAuthState } from "@/lib/meta/cookies";
 import { getGraph, metaRedirectUri } from "@/lib/meta/server";
@@ -13,13 +14,12 @@ function sameState(a: string, b: string) {
 
 /** Facebook redirects here with ?code&state (or ?error). */
 export async function GET(request: NextRequest) {
-  const origin = request.nextUrl.origin;
   const params = request.nextUrl.searchParams;
   const saved = openCookie<OAuthState>(request.cookies.get(STATE_COOKIE)?.value, "state");
   const returnTo = saved?.returnTo ?? "/pages";
 
   const back = (error: string) => {
-    const res = NextResponse.redirect(new URL(`${returnTo}?meta_error=${error}`, origin));
+    const res = redirectInApp(`${returnTo}?meta_error=${error}`);
     res.cookies.delete(STATE_COOKIE);
     return res;
   };
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     const long = await graph.exchangeLongLived(short.access_token);
     const me = await graph.me(long.access_token);
 
-    const res = NextResponse.redirect(new URL(`/pages/select?return=${encodeURIComponent(returnTo)}`, origin));
+    const res = redirectInApp(`/pages/select?return=${encodeURIComponent(returnTo)}`);
     res.cookies.delete(STATE_COOKIE);
     res.cookies.set(
       PENDING_COOKIE,

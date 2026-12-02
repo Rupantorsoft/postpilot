@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { withBase } from "@/lib/base-path";
 import { translateAuthError } from "@/lib/auth/errors";
 import { parseAuthHash } from "@/lib/auth/hash";
 import { getBrowserSupabase } from "@/lib/supabase/client";
@@ -44,7 +45,7 @@ export function HashHandler({ next }: { next: string }) {
       }
       const target = parsed.kind === "session" && parsed.type === "recovery" ? "/auth/reset/update" : next;
       const qs = target ? `?next=${encodeURIComponent(target)}` : "";
-      window.location.replace(`/auth/continue${qs}`);
+      window.location.replace(withBase(`/auth/continue${qs}`));
     })();
   }, [next]);
 

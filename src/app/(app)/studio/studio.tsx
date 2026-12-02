@@ -8,6 +8,7 @@ import { PageAvatar } from "@/components/page-avatar";
 import { TokenBar, formatReset, formatTokens } from "@/components/token-meter";
 import { STUDIO_LIMITS, type DraftInput, type StudioEvent } from "@/lib/studio";
 import { toBengaliDigits } from "@/lib/time";
+import { withBase } from "@/lib/base-path";
 
 type Page = { id: string; name: string; picture: string | null };
 type ChatLine = { id: string; role: "user" | "assistant"; text: string; drafts?: number; error?: boolean };
@@ -82,7 +83,7 @@ export function Studio(props: { workspaceId: string; workspaceName: string; firs
       abortRef.current = ctrl;
       const fail = (msg: string) => patchLine(asstId, (l) => ({ ...l, text: l.text || msg, error: !l.text }));
       try {
-        const res = await fetch("/api/studio/chat", {
+        const res = await fetch(withBase("/api/studio/chat"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text: message, history }),

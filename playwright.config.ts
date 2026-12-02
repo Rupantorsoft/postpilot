@@ -8,7 +8,7 @@ export default defineConfig({
   timeout: 60_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: `http://localhost:${PORT}`, locale: "bn-BD", timezoneId: "Asia/Dhaka", trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${PORT}/postpilot/`, locale: "bn-BD", timezoneId: "Asia/Dhaka", trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     { command: "node e2e/mock-graph.mjs", port: 4010, reuseExistingServer: !process.env.CI },

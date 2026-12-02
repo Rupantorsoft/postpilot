@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
+import { redirectInApp } from "@/lib/redirect-in-app";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/auth/routes";
 
@@ -9,11 +10,9 @@ export async function GET(request: NextRequest) {
   const next = safeNextPath(url.searchParams.get("next"), "");
 
   const fail = (errorCode: string, description = "") => {
-    const to = new URL("/auth/callback", url.origin);
-    to.searchParams.set("error", errorCode);
-    to.searchParams.set("error_code", errorCode);
-    if (description) to.searchParams.set("error_description", description);
-    return NextResponse.redirect(to);
+    const qs = new URLSearchParams({ error: errorCode, error_code: errorCode });
+    if (description) qs.set("error_description", description);
+    return redirectInApp(`/auth/callback?${qs}`);
   };
 
   if (!code) return fail("validation_failed");
@@ -22,7 +21,5 @@ export async function GET(request: NextRequest) {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return fail(error.code ?? "unexpected_failure", error.message);
 
-  const to = new URL("/auth/continue", url.origin);
-  if (next) to.searchParams.set("next", next);
-  return NextResponse.redirect(to);
+  return redirectInApp(`/auth/continue${next ? `?next=${encodeURIComponent(next)}` : ""}`);
 }

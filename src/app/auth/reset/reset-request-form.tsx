@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { translateAuthError } from "@/lib/auth/errors";
 import { getBrowserSupabase } from "@/lib/supabase/client";
+import { withBase } from "@/lib/base-path";
 
 export function ResetRequestForm({ initialEmail }: { initialEmail: string }) {
   const [email, setEmail] = useState(initialEmail);
@@ -14,7 +15,7 @@ export function ResetRequestForm({ initialEmail }: { initialEmail: string }) {
     e.preventDefault();
     setError(null);
     setState("sending");
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/reset/update")}`;
+    const redirectTo = `${window.location.origin}${withBase("/auth/callback")}?next=${encodeURIComponent("/auth/reset/update")}`;
     const { error: err } = await getBrowserSupabase().auth.resetPasswordForEmail(email.trim(), { redirectTo });
     if (err) {
       setError(translateAuthError(err));

@@ -1,8 +1,10 @@
 import type { NextConfig } from "next";
+import { BASE_PATH } from "./src/lib/base-path";
 
 // Post Pilot is almost entirely per-user, request-time UI, so we run without
 // Cache Components / partial prefetching (see DECISIONS.md).
 const nextConfig: NextConfig = {
+  basePath: BASE_PATH,
   poweredByHeader: false,
   turbopack: {
     rules: {

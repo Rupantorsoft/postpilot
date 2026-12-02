@@ -9,6 +9,7 @@ import { WorkspaceTile } from "@/components/workspace-tile";
 import { listPages } from "@/lib/data/pages";
 import { canEdit, listWorkspaces, requireWorkspace } from "@/lib/data/session";
 import { formatBst, toBengaliDigits } from "@/lib/time";
+import { withBase } from "@/lib/base-path";
 
 export const metadata: Metadata = { title: "ওয়ার্কস্পেস" };
 
@@ -57,7 +58,7 @@ export default async function WorkspacePage({ params, searchParams }: { params: 
           {isActive ? (
             editable && (
               // Full navigation: this route hands off to Facebook Login.
-              <a href="/api/meta/connect" className="btn-primary btn-sm rounded-xl">
+              <a href={withBase("/api/meta/connect")} className="btn-primary btn-sm rounded-xl">
                 <Icon name="plus" className="h-4 w-4" /> পেজ কানেক্ট করুন
               </a>
             )

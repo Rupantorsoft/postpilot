@@ -4,6 +4,7 @@ import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
 import { StatusBadge } from "@/components/status-badge";
 import type { PostRow } from "@/lib/posts";
 import { dateToDhakaLocal, formatBst } from "@/lib/time";
+import { withBase } from "@/lib/base-path";
 
 export function PostCard({ post, pageName, returnTo, compact = false }: { post: PostRow; pageName: string | null; returnTo: string; compact?: boolean }) {
   const editable = post.status !== "publishing" && post.status !== "published";
@@ -27,7 +28,7 @@ export function PostCard({ post, pageName, returnTo, compact = false }: { post: 
           {post.last_error.includes("আবার কানেক্ট") && (
             <>
               {" "}
-              <a href="/api/meta/connect" className="font-semibold underline">
+              <a href={withBase("/api/meta/connect")} className="font-semibold underline">
                 আবার কানেক্ট করুন
               </a>
             </>
