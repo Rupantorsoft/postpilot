@@ -5,12 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { saveStudioDraftAction } from "./actions";
 import { Icon } from "@/components/icons";
 import { PageAvatar } from "@/components/page-avatar";
+import { TokenBar, formatReset, formatTokens } from "@/components/token-meter";
 import { STUDIO_LIMITS, type DraftInput, type StudioEvent } from "@/lib/studio";
 import { toBengaliDigits } from "@/lib/time";
 
 type Page = { id: string; name: string; picture: string | null };
 type ChatLine = { id: string; role: "user" | "assistant"; text: string; drafts?: number; error?: boolean };
 type Draft = { key: string; caption: string; pageId: string; time: string; savedId?: string; saving?: boolean; error?: string };
+type Budget = { available: boolean; used: number; limit: number; remaining: number; resetsAt: string };
 type Saved = { lines: ChatLine[]; history: unknown[]; drafts: Draft[] };
 
 const SUGGESTIONS = [
@@ -34,7 +36,7 @@ function toDraft(input: DraftInput, pages: Page[]): Draft {
   return { key: uid(), caption: input.caption, pageId: (match ?? pages[0])?.id ?? "", time: input.time ?? "" };
 }
 
-export function Studio(props: { workspaceId: string; workspaceName: string; firstName: string; pages: Page[]; aiReady: boolean; canSave: boolean }) {
+export function Studio(props: { workspaceId: string; workspaceName: string; firstName: string; pages: Page[]; aiReady: boolean; canSave: boolean; budget: Budget }) {
   const { workspaceId, pages } = props;
   const storageKey = `pp-studio:v2:${workspaceId}`;
   const [lines, setLines] = useState<ChatLine[]>([]);
@@ -43,6 +45,7 @@ export function Studio(props: { workspaceId: string; workspaceName: string; firs
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"chat" | "canvas">("chat");
   const [restored, setRestored] = useState(false);
+  const [budget, setBudget] = useState(props.budget);
   const abortRef = useRef<AbortController | null>(null);
 
   // Keep the session across navigation (per workspace, this browser tab only).
@@ -85,11 +88,19 @@ export function Studio(props: { workspaceId: string; workspaceName: string; firs
           body: JSON.stringify({ text: message, history }),
           signal: ctrl.signal,
         });
+        if (res.status === 402) {
+          setBudget((b) => ({ ...b, used: b.limit, remaining: 0 }));
+          fail(`এই মাসের AI টোকেন শেষ। ${formatReset(budget.resetsAt)} থেকে আবার পাবেন।`);
+          return;
+        }
         if (!res.ok || !res.body) {
+          const body = (await res.json().catch(() => null)) as { error?: string } | null;
           fail(
-            res.status === 503
-              ? "AI স্টুডিও এখনো চালু হয়নি।"
-              : res.status === 401
+            body?.error === "metering_unavailable"
+              ? "টোকেনের হিসাব এখনো চালু হয়নি, তাই AI বন্ধ আছে। অ্যাডমিনকে জানান।"
+              : res.status === 503
+                ? "AI স্টুডিও এখনো চালু হয়নি।"
+                : res.status === 401
                 ? "সেশন শেষ হয়ে গেছে। আবার লগইন করুন।"
                 : res.status === 413
                   ? "চ্যাটটি অনেক লম্বা হয়ে গেছে। “নতুন চ্যাট” শুরু করুন।"
@@ -115,6 +126,7 @@ export function Studio(props: { workspaceId: string; workspaceName: string; firs
               setDrafts((ds) => [...event.drafts.map((d) => toDraft(d, pages)), ...ds]);
               patchLine(asstId, (l) => ({ ...l, drafts: (l.drafts ?? 0) + event.drafts.length }));
             } else if (event.type === "done") setHistory(event.history);
+            else if (event.type === "usage") setBudget((b) => ({ ...b, used: event.used, limit: event.limit, remaining: event.remaining }));
             else if (event.type === "error") patchLine(asstId, (l) => ({ ...l, text: l.text ? `${l.text}\n\n${event.message}` : event.message, error: true }));
           }
         }
@@ -126,7 +138,7 @@ export function Studio(props: { workspaceId: string; workspaceName: string; firs
         setBusy(false);
       }
     },
-    [busy, history, pages],
+    [busy, history, pages, budget.resetsAt],
   );
 
   const reset = () => {
@@ -168,7 +180,8 @@ export function Studio(props: { workspaceId: string; workspaceName: string; firs
           hidden={tab !== "chat"}
           lines={lines}
           busy={busy}
-          aiReady={props.aiReady}
+          aiReady={props.aiReady && budget.available && budget.remaining > 0}
+          budget={budget}
           firstName={props.firstName}
           onSend={send}
           onStop={() => abortRef.current?.abort()}
@@ -193,6 +206,7 @@ function ChatPanel(props: {
   lines: ChatLine[];
   busy: boolean;
   aiReady: boolean;
+  budget: Budget;
   firstName: string;
   onSend: (text: string) => void;
   onStop: () => void;
@@ -222,7 +236,7 @@ function ChatPanel(props: {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-fg">AI সহকারী</p>
-          <p className="text-xs text-fg-4">{busy ? "লিখছে…" : props.aiReady ? "প্রস্তুত" : "শীঘ্রই চালু হবে"}</p>
+          <p className="text-xs text-fg-4">{busy ? "লিখছে…" : props.aiReady ? "প্রস্তুত" : props.budget.available && props.budget.remaining <= 0 ? "এই মাসের টোকেন শেষ" : "শীঘ্রই চালু হবে"}</p>
         </div>
         {lines.length > 0 && (
           <button type="button" onClick={props.onReset} className="chip hover:text-fg" title="নতুন চ্যাট">
@@ -230,13 +244,26 @@ function ChatPanel(props: {
           </button>
         )}
       </header>
+      {props.budget.available && (
+        <div className="border-b border-fg/[0.06] px-4 py-2.5">
+          <div className="mb-1.5 flex items-center justify-between text-[11px]">
+            <span className="text-fg-4">AI টোকেন</span>
+            <span className={props.budget.remaining <= 0 ? "font-semibold text-danger" : "text-fg-3"}>
+              <span className="font-semibold text-fg-2">{formatTokens(props.budget.remaining)}</span> / {formatTokens(props.budget.limit)} বাকি
+            </span>
+          </div>
+          <TokenBar used={props.budget.used} limit={props.budget.limit} />
+        </div>
+      )}
 
       <div ref={listRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-5" aria-live="polite">
         {lines.length === 0 ? (
           <div className="flex h-full flex-col justify-end">
             <p className="font-display text-xl font-semibold text-fg">হ্যালো {props.firstName}, আজ কী পোস্ট করবেন?</p>
             <p className="mt-1 text-sm text-fg-4">বাংলা, Banglish বা English — যেভাবে সুবিধা লিখুন।</p>
-            {!props.aiReady && (
+            {props.budget.available && props.budget.remaining <= 0 ? (
+              <p className="notice-error mt-4">এই মাসের AI টোকেন শেষ। {formatReset(props.budget.resetsAt)} থেকে আবার পাবেন। ততক্ষণ ক্যানভাসে নিজে ড্রাফট লিখতে পারবেন।</p>
+            ) : !props.aiReady && (
               <p className="notice-info mt-4">
                 AI চ্যাট এখনো চালু হয়নি। সার্ভারে <code className="font-display">GEMINI_API_KEY</code> যোগ করলেই চালু হবে। ততক্ষণ ক্যানভাসে নিজে ড্রাফট লিখতে পারবেন।
               </p>
@@ -315,7 +342,7 @@ function ChatPanel(props: {
             rows={1}
             maxLength={STUDIO_LIMITS.messageChars}
             disabled={!props.aiReady}
-            placeholder={props.aiReady ? "যেমন: ঈদের জন্য ৫টি পোস্ট লিখে দাও…" : "AI শীঘ্রই চালু হবে"}
+            placeholder={props.aiReady ? "যেমন: ঈদের জন্য ৫টি পোস্ট লিখে দাও…" : props.budget.available && props.budget.remaining <= 0 ? "এই মাসের AI টোকেন শেষ" : "AI শীঘ্রই চালু হবে"}
             className="max-h-40 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-fg outline-none [field-sizing:content] placeholder:text-fg-4 disabled:cursor-not-allowed"
             dir="auto"
           />

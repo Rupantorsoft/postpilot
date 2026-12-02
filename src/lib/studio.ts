@@ -23,6 +23,7 @@ export type StudioEvent =
   | { type: "text"; text: string }
   | { type: "drafts"; drafts: DraftInput[] }
   | { type: "done"; history: unknown[] }
+  | { type: "usage"; used: number; limit: number; remaining: number }
   | { type: "error"; message: string };
 
 export const STUDIO_LIMITS = { messageChars: 4000, historyItems: 80, historyBytes: 400_000 } as const;

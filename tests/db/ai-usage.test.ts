@@ -32,3 +32,13 @@ describe("ai_usage_events", () => {
     await expect(as(db, "authenticated", alice.id, () => db.query(`delete from public.ai_usage_events`))).rejects.toThrow();
   });
 });
+
+describe("ai_monthly_token_limit", () => {
+  it("users can read but never raise their own token limit", async () => {
+    const read = await as(db, "authenticated", alice.id, () => db.query<{ ai_monthly_token_limit: number | null }>(`select ai_monthly_token_limit from public.profiles where id = $1`, [alice.id]));
+    expect(read.rows[0].ai_monthly_token_limit).toBeNull();
+    await expect(
+      as(db, "authenticated", alice.id, () => db.query(`update public.profiles set ai_monthly_token_limit = 999999999 where id = $1`, [alice.id])),
+    ).rejects.toThrow();
+  });
+});

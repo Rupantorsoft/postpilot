@@ -1,6 +1,6 @@
 import { ApiError, GoogleGenAI, ThinkingLevel, type Content, type FunctionCall, type FunctionDeclaration, type Part } from "@google/genai";
 import { z } from "zod";
-import { STUDIO_MODEL, emptyUsage, geminiApiKey, recordAiUsage, type TokenUsage } from "@/lib/ai";
+import { STUDIO_MODEL, emptyUsage, geminiApiKey, getTokenBudget, recordAiUsage, type TokenUsage } from "@/lib/ai";
 import { listPages } from "@/lib/data/pages";
 import { requireWorkspace } from "@/lib/data/session";
 import { STUDIO_LIMITS, draftInputSchema, type StudioEvent } from "@/lib/studio";
@@ -80,7 +80,10 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) return Response.json({ error: "bad_request" }, { status: 400 });
 
-  const workspace = await requireWorkspace();
+  const [workspace, budget] = await Promise.all([requireWorkspace(), getTokenBudget(userId)]);
+  // Never run unmetered: if usage can't be read, or the allowance is used up, stop here.
+  if (!budget.available) return Response.json({ error: "metering_unavailable" }, { status: 503 });
+  if (budget.remaining <= 0) return Response.json({ error: "quota", ...budget }, { status: 402 });
   const pages = await listPages(workspace.id);
   const ai = new GoogleGenAI({ apiKey });
   // The chat helper keeps model turns (and their thought signatures) exactly as received.
@@ -156,6 +159,8 @@ export async function POST(request: Request) {
         send({ type: "error", message });
       }
       await recordAiUsage({ workspaceId: workspace.id, userId, model: STUDIO_MODEL, usage });
+      const used = budget.used + usage.total;
+      send({ type: "usage", used, limit: budget.limit, remaining: Math.max(0, budget.limit - used) });
       controller.close();
     },
   });

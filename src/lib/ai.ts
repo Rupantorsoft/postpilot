@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { addDaysToKey, dhakaDayKey, dhakaLocalToDate } from "@/lib/time";
 
 /** Gemini model for the studio: Google's fastest stable Flash model. */
 export const STUDIO_MODEL = "gemini-3.5-flash-lite";
@@ -28,4 +29,56 @@ export async function recordAiUsage(entry: { workspaceId: string; userId: string
     total_tokens: entry.usage.total,
   });
   if (error) console.error("ai_usage_events insert failed", error.message);
+}
+
+/** Default monthly allowance per user; a profile's ai_monthly_token_limit overrides it. */
+export const DEFAULT_MONTHLY_TOKENS = Number(process.env.AI_MONTHLY_TOKEN_LIMIT) || 100_000;
+
+export type TokenBudget = {
+  /** False when usage can't be read (e.g. the migration hasn't run). Chat is blocked then, so usage is never unmetered. */
+  available: boolean;
+  used: number;
+  limit: number;
+  remaining: number;
+  requests: number;
+  /** Start of next month in Bangladesh time (ISO). */
+  resetsAt: string;
+  /** Tokens per day for the last 14 Dhaka days, oldest first. */
+  daily: number[];
+};
+
+/** This user's AI token allowance for the current BST calendar month, across all their workspaces. */
+export async function getTokenBudget(userId: string, now = new Date()): Promise<TokenBudget> {
+  const today = dhakaDayKey(now);
+  const [y, m] = today.split("-").map(Number);
+  const monthStart = dhakaLocalToDate(`${today.slice(0, 7)}-01T00:00`)!;
+  const next = dhakaLocalToDate(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01T00:00`)!;
+  const days = Array.from({ length: 14 }, (_, i) => addDaysToKey(today, i - 13));
+  const since = new Date(Math.min(monthStart.getTime(), dhakaLocalToDate(`${days[0]}T00:00`)!.getTime())).toISOString();
+
+  const admin = getAdminSupabase();
+  const [usage, profile] = await Promise.all([
+    admin.from("ai_usage_events").select("created_at, total_tokens").eq("user_id", userId).gte("created_at", since).limit(20000),
+    admin.from("profiles").select("ai_monthly_token_limit").eq("id", userId).maybeSingle(),
+  ]);
+  const override = profile.error ? null : (profile.data?.ai_monthly_token_limit as number | null | undefined);
+  const limit = typeof override === "number" ? override : DEFAULT_MONTHLY_TOKENS;
+  const rows = (usage.data ?? []) as Array<{ created_at: string; total_tokens: number }>;
+  const month = rows.filter((r) => Date.parse(r.created_at) >= monthStart.getTime());
+  const used = month.reduce((a, r) => a + r.total_tokens, 0);
+  const perDay = new Map(days.map((d) => [d, 0]));
+  for (const r of rows) {
+    const k = dhakaDayKey(new Date(r.created_at));
+    if (perDay.has(k)) perDay.set(k, perDay.get(k)! + r.total_tokens);
+  }
+  if (usage.error) console.error("token budget unavailable", usage.error.message);
+  return {
+    available: !usage.error,
+    used,
+    limit,
+    remaining: Math.max(0, limit - used),
+    requests: month.length,
+    resetsAt: next.toISOString(),
+    daily: days.map((d) => perDay.get(d)!),
+  };
 }
