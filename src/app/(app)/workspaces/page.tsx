@@ -12,11 +12,16 @@ export const metadata: Metadata = { title: "ওয়ার্কস্পেস
 
 const ROLE = { owner: "মালিক", editor: "এডিটর", approver: "অনুমোদক" } as const;
 
-export default async function WorkspacesPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+export default async function WorkspacesPage({ searchParams }: { searchParams: Promise<{ new?: string; deleted?: string }> }) {
   const [workspaces, active, sp] = await Promise.all([listWorkspaces(), requireWorkspace(), searchParams]);
   return (
     <>
       <PageHeader title="ওয়ার্কস্পেস" description="প্রতিটি ব্র্যান্ড বা ক্লায়েন্টের জন্য আলাদা ওয়ার্কস্পেস — নিজস্ব পেজ, পোস্ট ও ক্যালেন্ডার সহ।" />
+      {sp.deleted === "1" && (
+        <p className="notice-success mb-6" role="status">
+          ওয়ার্কস্পেসটি মুছে ফেলা হয়েছে।
+        </p>
+      )}
 
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {workspaces.map((ws) => {

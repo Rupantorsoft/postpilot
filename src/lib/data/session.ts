@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getServerSupabase } from "@/lib/supabase/server";
 
-export type CurrentUser = { id: string; email: string; fullName: string; timezone: string };
+export type CurrentUser = { id: string; email: string; fullName: string; timezone: string; avatarUrl: string | null };
 export type WorkspaceRole = "owner" | "editor" | "approver";
 export type WorkspaceContext = { id: string; name: string; role: WorkspaceRole };
 export type WorkspacePageSummary = { id: string; page_name: string; page_picture_url: string | null; token_status: string };
@@ -33,12 +33,13 @@ const getClaims = cache(async (): Promise<Claims> => {
 export const requireUser = cache(async (): Promise<CurrentUser> => {
   const claims = await getClaims();
   const supabase = await getServerSupabase();
-  const { data: profile } = await supabase.from("profiles").select("full_name, timezone").eq("id", claims.sub).maybeSingle();
+  const { data: profile } = await supabase.from("profiles").select("full_name, timezone, avatar_url").eq("id", claims.sub).maybeSingle();
   return {
     id: claims.sub,
     email: claims.email,
     fullName: profile?.full_name || claims.meta.full_name || claims.meta.name || claims.email.split("@")[0],
     timezone: profile?.timezone ?? "Asia/Dhaka",
+    avatarUrl: profile?.avatar_url || null,
   };
 });
 

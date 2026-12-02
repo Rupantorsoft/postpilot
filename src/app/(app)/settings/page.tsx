@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DeleteAccountForm, ProfileForm } from "./forms";
+import { AvatarForm, DeleteAccountForm, ProfileForm } from "./forms";
 import { PageHeader } from "@/components/page-header";
+import { userInitials } from "@/components/user-avatar";
 import { listPages } from "@/lib/data/pages";
 import { requireUser, requireWorkspace } from "@/lib/data/session";
 
@@ -19,6 +20,9 @@ export default async function SettingsPage() {
         <h2 id="profile-h" className="card-title">
           প্রোফাইল
         </h2>
+        <div className="mb-6 border-b border-fg/[0.06] pb-6">
+          <AvatarForm url={user.avatarUrl} initials={userInitials(user.fullName)} name={user.fullName} />
+        </div>
         <ProfileForm fullName={user.fullName} timezone={user.timezone} email={user.email} />
       </section>
 

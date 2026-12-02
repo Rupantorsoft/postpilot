@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { openWorkspaceAction } from "../actions";
+import { DeleteWorkspace } from "./delete-form";
 import { Icon, type IconName } from "@/components/icons";
 import { PageAvatar } from "@/components/page-avatar";
 import { WorkspaceTile } from "@/components/workspace-tile";
@@ -139,6 +140,8 @@ export default async function WorkspacePage({ params, searchParams }: { params: 
           ))}
         </ul>
       </section>
+
+      {ws.isOwner && <DeleteWorkspace id={ws.id} name={ws.name} onlyOne={all.length === 1} />}
     </>
   );
 }

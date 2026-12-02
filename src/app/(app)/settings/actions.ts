@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/data/session";
+import { AVATAR_BUCKET, AVATAR_MAX_BYTES, AVATAR_TYPES } from "@/lib/avatar";
 import { MEDIA_BUCKET } from "@/lib/media";
 import { TIMEZONES } from "@/lib/timezones";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -25,6 +26,60 @@ export async function updateProfileAction(_prev: SettingsState, formData: FormDa
   if (error) return { ok: false, message: "সেভ করা যায়নি। আবার চেষ্টা করুন।" };
   revalidatePath("/", "layout");
   return { ok: true, message: "প্রোফাইল আপডেট হয়েছে।" };
+}
+
+export type AvatarState = { ok: boolean; message: string; url?: string | null } | null;
+
+const EXT: Record<(typeof AVATAR_TYPES)[number], string> = { "image/webp": "webp", "image/png": "png", "image/jpeg": "jpg" };
+
+/** Removes the user's stored photos, except `keep`. */
+async function removeAvatarFiles(userId: string, keep?: string) {
+  const storage = getAdminSupabase().storage.from(AVATAR_BUCKET);
+  const { data } = await storage.list(userId, { limit: 100 });
+  const old = (data ?? []).map((f) => `${userId}/${f.name}`).filter((p) => p !== keep);
+  if (old.length) await storage.remove(old);
+}
+
+/**
+ * Settings → Profile photo. The browser has already cropped and shrunk the
+ * image; this re-checks type and size, stores it under the user's folder
+ * with the service role, and points profiles.avatar_url at it.
+ */
+export async function uploadAvatarAction(formData: FormData): Promise<AvatarState> {
+  const user = await requireUser();
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "একটি ছবি বেছে নিন।" };
+  const type = file.type as (typeof AVATAR_TYPES)[number];
+  if (!AVATAR_TYPES.includes(type)) return { ok: false, message: "শুধু JPG, PNG বা WebP ছবি দেওয়া যাবে।" };
+  if (file.size > AVATAR_MAX_BYTES) return { ok: false, message: "ছবিটি ১ MB-এর বেশি বড়।" };
+
+  const path = `${user.id}/${crypto.randomUUID()}.${EXT[type]}`;
+  const storage = getAdminSupabase().storage.from(AVATAR_BUCKET);
+  const { error: upErr } = await storage.upload(path, file, { contentType: type, cacheControl: "31536000", upsert: false });
+  if (upErr) {
+    console.error("avatar upload failed", upErr.message);
+    return { ok: false, message: "ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।" };
+  }
+  const url = storage.getPublicUrl(path).data.publicUrl;
+  const supabase = await getServerSupabase();
+  const { error } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", user.id);
+  if (error) {
+    await storage.remove([path]);
+    return { ok: false, message: "ছবি সেভ করা যায়নি। আবার চেষ্টা করুন।" };
+  }
+  await removeAvatarFiles(user.id, path);
+  revalidatePath("/", "layout");
+  return { ok: true, message: "প্রোফাইল ছবি আপডেট হয়েছে।", url };
+}
+
+export async function removeAvatarAction(): Promise<AvatarState> {
+  const user = await requireUser();
+  const supabase = await getServerSupabase();
+  const { error } = await supabase.from("profiles").update({ avatar_url: null }).eq("id", user.id);
+  if (error) return { ok: false, message: "ছবি সরানো যায়নি। আবার চেষ্টা করুন।" };
+  await removeAvatarFiles(user.id);
+  revalidatePath("/", "layout");
+  return { ok: true, message: "প্রোফাইল ছবি সরানো হয়েছে।", url: null };
 }
 
 async function removeWorkspaceFiles(workspaceId: string) {
@@ -51,6 +106,7 @@ export async function deleteAccountAction(_prev: SettingsState, formData: FormDa
   const admin = getAdminSupabase();
   const { data: owned } = await admin.from("workspaces").select("id").eq("owner_id", user.id);
   for (const ws of owned ?? []) await removeWorkspaceFiles(ws.id);
+  await removeAvatarFiles(user.id);
 
   // Kept without personal data, so we can prove the request was honoured.
   await admin.from("audit_log").insert({ workspace_id: null, actor_id: null, action: "account.delete", details: { workspaces: owned?.length ?? 0 } });

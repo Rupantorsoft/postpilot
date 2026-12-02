@@ -4,19 +4,12 @@ import { Icon } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { ProfileMenu } from "@/components/profile-menu";
 import { ThemeButton } from "@/components/theme-toggle";
+import { userInitials } from "@/components/user-avatar";
 import { WorkspaceSwitcher, type SwitcherWorkspace } from "@/components/workspace-switcher";
 import type { ThemePref } from "@/lib/theme";
 
-function initials(name: string) {
-  const parts = name
-    .replace(/^(md|mohammad|mohammed)\.?\s+/i, "")
-    .trim()
-    .split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
-}
-
 type ShellProps = {
-  user: { fullName: string; email: string };
+  user: { fullName: string; email: string; avatarUrl: string | null };
   workspaces: SwitcherWorkspace[];
   activeWorkspaceId: string;
   theme: ThemePref;
@@ -58,7 +51,7 @@ export function AppShell({ children, user, workspaces, activeWorkspaceId, theme 
               <Icon name="plus" className="h-4 w-4" />
               <span className="hidden sm:inline lg:hidden xl:inline">নতুন পোস্ট</span>
             </Link>
-            <ProfileMenu name={user.fullName} email={user.email} initials={initials(user.fullName)} theme={theme} />
+            <ProfileMenu name={user.fullName} email={user.email} initials={userInitials(user.fullName)} avatarUrl={user.avatarUrl} theme={theme} />
           </div>
         </div>
         <MobileNav />

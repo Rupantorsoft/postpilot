@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/icons";
 import { ThemeSegment } from "@/components/theme-toggle";
+import { UserAvatar } from "@/components/user-avatar";
 import type { ThemePref } from "@/lib/theme";
 
 type Props = {
   name: string;
   email: string;
   initials: string;
+  avatarUrl: string | null;
   theme: ThemePref;
 };
 
@@ -21,7 +23,7 @@ const LINKS: Array<{ href: string; label: string; icon: IconName }> = [
 ];
 
 /** Avatar button in the top bar; the menu opens below it. */
-export function ProfileMenu({ name, email, initials, theme }: Props) {
+export function ProfileMenu({ name, email, initials, avatarUrl, theme }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -55,14 +57,7 @@ export function ProfileMenu({ name, email, initials, theme }: Props) {
     };
   }, [open]);
 
-  const avatar = (size: string) => (
-    <span
-      className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-iris-500 font-display font-bold text-white`}
-      aria-hidden="true"
-    >
-      {initials}
-    </span>
-  );
+  const avatar = (size: string) => <UserAvatar url={avatarUrl} initials={initials} className={size} />;
 
   return (
     <div ref={root} className="relative">

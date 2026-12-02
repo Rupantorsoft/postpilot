@@ -11,6 +11,7 @@ export type AuditAction =
   | "post.delete"
   | "account.delete"
   | "workspace.create"
+  | "workspace.delete"
   | "meta.deauthorize"
   | "meta.data_deletion";
 
