@@ -32,7 +32,7 @@ npm run dev                   # http://localhost:3000
 | `META_APP_ID` / `META_APP_SECRET` | From the Meta app dashboard. The secret is also used to verify `signed_request`. |
 | `META_GRAPH_VERSION` | e.g. `v23.0`. |
 | `TOKEN_ENCRYPTION_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Encrypts Page tokens (AES-256-GCM). **If you lose or rotate it, every stored Page token becomes unreadable and each Page must be reconnected.** |
-| `CRON_SECRET` | Long random string (`openssl rand -hex 32`). Vercel Cron sends it as `Authorization: Bearer …`. |
+| `CRON_SECRET` | Optional. Long random string (`openssl rand -hex 32`) accepted by `/api/cron/publish` as `Authorization: Bearer …` (local runs, e2e, or Vercel Cron on Pro). Production on Hobby uses the database key instead; see "Publisher schedule". |
 | `GEMINI_API_KEY` | Optional. A Google AI Studio API key; turns on the AI Studio chat (`gemini-3.5-flash-lite`). `Google_AI_Studio_API_KEY` also works. Without it, the studio says AI is coming soon and the canvas still works. Mark it **Sensitive**. |
 | `AI_MONTHLY_TOKEN_LIMIT` | Optional. AI tokens each user may spend per month in the AI Studio chat. Default `100000`. Set `profiles.ai_monthly_token_limit` to give one user a different allowance. |
 | `NEXT_PUBLIC_LOGIN_URL` | Where people log in. Default `https://rupantorsoft.com/saas/postpilot/login/` (the page lives in the marketing-site repo). Set it to `/login` locally and in e2e to keep the in-app login form, because the marketing page always hands the session to the production callback. |
@@ -201,3 +201,20 @@ supabase/migrations           SQL migrations
 tests/unit, tests/db          Vitest (db tests use PGlite + a Supabase shim)
 e2e/                          Playwright + mock Graph API server
 ```
+
+
+## Publisher schedule
+
+Scheduled posts are published by `GET /api/cron/publish`, which must run every minute. Vercel Hobby only allows daily cron jobs, so Supabase calls it with `pg_cron` + `pg_net`. Migration `20261202000004` creates the key that call sends (`public.cron_keys`, readable only by the service role). After deploying, run this once in the Supabase SQL editor with the app's domain:
+
+```sql
+select cron.schedule('postpilot-publish', '* * * * *', $$
+  select net.http_get(
+    url := 'https://<app-domain>/api/cron/publish',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select secret from public.cron_keys where name = 'publisher')),
+    timeout_milliseconds := 60000
+  )
+$$);
+```
+
+To change the domain later, run the same statement again; `cron.schedule` replaces a job with the same name. On Vercel Pro you can instead add `"crons": [{ "path": "/api/cron/publish", "schedule": "* * * * *" }]` to `vercel.json` and set `CRON_SECRET`.

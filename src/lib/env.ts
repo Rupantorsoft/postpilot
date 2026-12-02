@@ -28,7 +28,7 @@ const serverSchema = z.object({
   META_GRAPH_BASE_URL: z.string().url().default("https://graph.facebook.com"),
   META_OAUTH_DIALOG_BASE_URL: z.string().url().default("https://www.facebook.com"),
   TOKEN_ENCRYPTION_KEY: z.string().min(1, "TOKEN_ENCRYPTION_KEY is not set"),
-  CRON_SECRET: z.string().min(16, "CRON_SECRET must be at least 16 characters"),
+  CRON_SECRET: z.string().min(16, "CRON_SECRET must be at least 16 characters").optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;

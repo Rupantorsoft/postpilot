@@ -45,3 +45,14 @@ describe("avatars bucket", () => {
     expect(rows[0].allowed_mime_types).toEqual(["image/webp", "image/png", "image/jpeg"]);
   });
 });
+
+describe("publisher trigger key", () => {
+  it("exists, is long and random, and only the service role can read it", async () => {
+    const { rows } = await db.query<{ secret: string }>(`select secret from public.cron_keys where name = 'publisher'`);
+    expect(rows[0].secret).toMatch(/^[0-9a-f]{64}$/);
+    await expect(as(db, "authenticated", alice.id, () => db.query(`select secret from public.cron_keys`))).rejects.toThrow();
+    await expect(as(db, "anon", null, () => db.query(`select secret from public.cron_keys`))).rejects.toThrow();
+    const svc = await as(db, "service_role", null, () => db.query(`select secret from public.cron_keys`));
+    expect(svc.rows).toHaveLength(1);
+  });
+});
