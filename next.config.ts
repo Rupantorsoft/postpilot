@@ -6,6 +6,14 @@ import { BASE_PATH } from "./src/lib/base-path";
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
   poweredByHeader: false,
+  // The app is served through a rewrite on rupantorsoft.com, so the browser's
+  // Origin differs from the vercel.app host Next.js sees. Without this,
+  // Server Actions (forms such as "connect selected Pages") are rejected.
+  experimental: {
+    serverActions: {
+      allowedOrigins: ["rupantorsoft.com", "www.rupantorsoft.com"],
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

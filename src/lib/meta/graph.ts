@@ -98,20 +98,38 @@ export function createGraphClient(config: GraphConfig) {
       return call<{ id: string; name?: string }>("GET", "/me", { access_token: userToken, fields: "id,name" });
     },
     async listPages(userToken: string) {
-      const res = await call<{
-        data: Array<{ id: string; name: string; access_token: string; tasks?: string[]; picture?: { data?: { url?: string } } }>;
-      }>("GET", "/me/accounts", {
-        access_token: userToken,
-        fields: "id,name,access_token,tasks,picture{url}",
-        limit: "100",
-      });
-      return res.data.map((p) => ({
-        id: p.id,
-        name: p.name,
-        accessToken: p.access_token,
-        canPublish: !p.tasks || p.tasks.includes("CREATE_CONTENT") || p.tasks.includes("MANAGE"),
-        pictureUrl: p.picture?.data?.url ?? null,
-      }));
+      type RawPage = { id: string; name: string; access_token?: string; tasks?: string[]; picture?: { data?: { url?: string } } };
+      const fields = "id,name,access_token,tasks,picture{url}";
+      const res = await call<{ data: RawPage[] }>("GET", "/me/accounts", { access_token: userToken, fields, limit: "100" });
+      let raw = res.data;
+
+      // Pages managed through a Meta Business portfolio are missing from
+      // /me/accounts; they are reachable through the user's businesses
+      // (needs business_management).
+      if (raw.length === 0) {
+        const biz = await call<{ data: Array<{ id: string; owned_pages?: { data: RawPage[] }; client_pages?: { data: RawPage[] } }> }>(
+          "GET",
+          "/me/businesses",
+          { access_token: userToken, fields: `owned_pages.limit(100){${fields}},client_pages.limit(100){${fields}}`, limit: "50" },
+        ).catch(() => ({ data: [] }));
+        const seen = new Map<string, RawPage>();
+        for (const b of biz.data) for (const p of [...(b.owned_pages?.data ?? []), ...(b.client_pages?.data ?? [])]) seen.set(p.id, p);
+        raw = [...seen.values()];
+      }
+
+      return raw
+        .filter((p) => Boolean(p.access_token))
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          accessToken: p.access_token as string,
+          canPublish: !p.tasks || p.tasks.includes("CREATE_CONTENT") || p.tasks.includes("MANAGE"),
+          pictureUrl: p.picture?.data?.url ?? null,
+        }));
+    },
+    /** Which permissions the user actually granted (for diagnostics). */
+    grantedPermissions(userToken: string) {
+      return call<{ data: Array<{ permission: string; status: string }> }>("GET", "/me/permissions", { access_token: userToken });
     },
     /** Checks a Page token still works (used for "token health"). */
     checkPageToken(pageId: string, pageToken: string) {
@@ -139,7 +157,7 @@ export function createGraphClient(config: GraphConfig) {
 
 export type GraphClient = ReturnType<typeof createGraphClient>;
 
-export const META_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts"] as const;
+export const META_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "business_management"] as const;
 
 export function buildOAuthDialogUrl(opts: { dialogBaseUrl: string; version: string; appId: string; redirectUri: string; state: string }): string {
   const url = new URL(`${opts.dialogBaseUrl.replace(/\/$/, "")}/${opts.version}/dialog/oauth`);

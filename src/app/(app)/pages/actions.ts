@@ -30,12 +30,14 @@ export async function savePagesAction(_prev: ActionState, formData: FormData): P
   }
 
   const selected = new Set(formData.getAll("pageId").map(String));
+  console.info("Saving selected Pages", { count: selected.size });
   if (selected.size === 0) return { ok: false, message: "অন্তত একটি পেজ বেছে নিন।" };
 
   let pages;
   try {
     pages = await getGraph().listPages(pending.userToken);
-  } catch {
+  } catch (err) {
+    console.error("Meta listPages failed (save)", err instanceof GraphError ? `${err.kind} ${err.code} ${err.message}` : err);
     return { ok: false, message: "Facebook থেকে পেজের তালিকা আনা যায়নি। আবার চেষ্টা করুন।" };
   }
 
@@ -60,7 +62,10 @@ export async function savePagesAction(_prev: ActionState, formData: FormData): P
     .from("social_accounts")
     .upsert(rows, { onConflict: "workspace_id,provider,page_id" })
     .select("id, page_id");
-  if (error) return { ok: false, message: "পেজ সেভ করা যায়নি। আবার চেষ্টা করুন।" };
+  if (error) {
+    console.error("Saving social_accounts failed", error.code, error.message);
+    return { ok: false, message: "পেজ সেভ করা যায়নি। আবার চেষ্টা করুন।" };
+  }
 
   for (const row of data ?? []) {
     await audit({ workspaceId: workspace.id, actorId: user.id, action: "page.connect", targetId: row.id, details: { page_id: row.page_id } });

@@ -5,6 +5,7 @@ import { PageSelectForm } from "./select-form";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/data/session";
 import { PENDING_COOKIE, openCookie, type PendingConnection } from "@/lib/meta/cookies";
+import { GraphError } from "@/lib/meta/graph";
 import { getGraph } from "@/lib/meta/server";
 
 export const metadata: Metadata = { title: "পেজ বেছে নিন" };
@@ -14,6 +15,7 @@ export default async function SelectPagesPage() {
   const pending = openCookie<PendingConnection>((await cookies()).get(PENDING_COOKIE)?.value, "pending");
 
   if (!pending || pending.uid !== user.id) {
+    console.warn("Meta page select: pending connection missing or for another user", { hasPending: Boolean(pending) });
     return (
       <div className="card mx-auto max-w-lg text-center">
         <p className="notice-error" role="alert">
@@ -30,7 +32,13 @@ export default async function SelectPagesPage() {
   let loadError = false;
   try {
     pages = (await getGraph().listPages(pending.userToken)).map(({ id, name, canPublish, pictureUrl }) => ({ id, name, canPublish, pictureUrl }));
-  } catch {
+    console.info("Meta page select: pages found", { total: pages.length, publishable: pages.filter((p) => p.canPublish).length });
+    if (pages.length === 0) {
+      const granted = await getGraph().grantedPermissions(pending.userToken).catch(() => null);
+      console.info("Meta page select: granted permissions", granted?.data.map((p) => `${p.permission}:${p.status}`).join(",") ?? "unknown");
+    }
+  } catch (err) {
+    console.error("Meta listPages failed (select page)", err instanceof GraphError ? `${err.kind} ${err.code} ${err.message}` : err);
     loadError = true;
   }
 

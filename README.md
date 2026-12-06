@@ -4,7 +4,7 @@ AI social media autopilot for Bangladeshi small businesses, F-commerce sellers a
 
 **Phase 1** (this repo today) covers:
 
-- Auth: email and password, Google, password reset, and the marketing-site implicit-flow callback.
+- Auth: email and password, Facebook, password reset, and the marketing-site implicit-flow callback.
 - Workspaces with RLS.
 - Facebook Page connection through the official Meta Graph API.
 - Composer, calendar, and a cron publisher.
@@ -102,11 +102,11 @@ Before you push, check for other triggers on `auth.users`: run `select tgname fr
 1. Import `Rupantorsoft/postpilot` in Vercel (framework: Next.js).
 2. Add every variable from `.env.example` to the Production environment. Mark `SUPABASE_SECRET_KEY`, `META_APP_SECRET`, `TOKEN_ENCRYPTION_KEY` and `CRON_SECRET` as **Sensitive**.
 3. No Vercel cron: the Hobby plan runs crons at most once a day. Supabase `pg_cron` calls `/postpilot/api/cron/publish` every minute instead; see "Publisher schedule".
-4. No domain of its own. The app is built with `basePath: "/postpilot"` (`src/lib/base-path.ts`) and served at **https://rupantorsoft.com/postpilot** by the website's Vercel project, which rewrites `/postpilot/:path*` to `https://postpilot-roan.vercel.app/postpilot/:path*` (`vercel.json` in the website repo). The app's own address shows nothing at `/`; open `/postpilot`.
+4. No domain of its own. The app is built with `basePath: "/postpilot"` (`src/lib/base-path.ts`) and served at **https://rupantorsoft.com/postpilot** by the website's Vercel project, which rewrites `/postpilot/:path*` to `https://postpilot-nine-rho.vercel.app/postpilot/:path*` (`vercel.json` in the website repo). The app's own address shows nothing at `/`; open `/postpilot`.
 
 ### Paths and the base path
 
-`<Link>`, `router.*` and `redirect()` add `/postpilot` automatically. Everything else must use `withBase()`: `fetch`, `window.location`, plain `<a>` and `<form action>`, `next/image` `src` and metadata icons. Route handlers redirect with `redirectInApp()`, which sends a relative `Location`, because behind the rewrite the request host is `postpilot-roan.vercel.app` rather than rupantorsoft.com.
+`<Link>`, `router.*` and `redirect()` add `/postpilot` automatically. Everything else must use `withBase()`: `fetch`, `window.location`, plain `<a>` and `<form action>`, `next/image` `src` and metadata icons. Route handlers redirect with `redirectInApp()`, which sends a relative `Location`, because behind the rewrite the request host is `postpilot-nine-rho.vercel.app` rather than rupantorsoft.com.
 
 ---
 
@@ -116,7 +116,7 @@ People log in at **https://rupantorsoft.com/saas/postpilot/login/**, a static pa
 
 1. It signs in with supabase-js (implicit flow, nothing stored on rupantorsoft.com).
 2. It opens `https://rupantorsoft.com/postpilot/auth/callback#access_token=…&refresh_token=…`, the same hand-off the signup page and email links already use. The app stores the session in its cookies and strips the fragment.
-3. Google login uses `redirectTo` = the app callback.
+3. Facebook login uses `redirectTo` = the app callback.
 
 In the app, `/login` and every signed-out redirect go to that page. They keep only `email`, `registered`, `reset`, `deleted` and a same-origin `next`. Password reset stays in the app (`/auth/reset`), and the page links to it.
 
@@ -127,7 +127,7 @@ In the app, `/login` and every signed-out redirect go to that page. They keep on
   - `https://rupantorsoft.com/postpilot/auth/callback`
   - `https://rupantorsoft.com/postpilot/auth/callback?next=*` (password reset)
   - `http://localhost:3000/postpilot/auth/callback` (local development)
-- [ ] **Providers → Google** enabled. Set the client ID and secret from Google Cloud. In Google Cloud, the authorised redirect URI is `https://byekvckxvsqsxpsiefzl.supabase.co/auth/v1/callback`.
+- [ ] **Providers → Facebook** enabled with the Meta app's App ID and App Secret. In the Meta app (Facebook Login → Settings), add `https://byekvckxvsqsxpsiefzl.supabase.co/auth/v1/callback` to Valid OAuth Redirect URIs.
 - [ ] **Email → SMTP Settings**: a custom SMTP server is configured, because the built-in sender is heavily rate-limited. Use for example Resend, Amazon SES, Brevo or Zoho, sending from `no-reply@rupantorsoft.com` with SPF and DKIM on the domain.
 - [ ] **Email Templates** in Bangla: Confirm signup, Reset password, Magic link, Change email. Keep `{{ .ConfirmationURL }}` in each. Suggested subjects:
   - Confirm signup: "Post Pilot — আপনার ইমেইল নিশ্চিত করুন"
@@ -166,7 +166,7 @@ App: Post Pilot (Business type). Product: **Facebook Login for Business**, or Fa
 
 1. Open https://rupantorsoft.com/saas/postpilot/login/ and log in with the test user (provide credentials in the review notes).
 2. Onboarding greets the user by name. Click **"চলুন শুরু করি"**, then **"Facebook পেজ কানেক্ট করুন"**. Caption: *"User starts Facebook Login."*
-3. Show the Facebook Login dialog listing the three permissions, then continue. Caption: *"We request pages_show_list, pages_read_engagement, pages_manage_posts."*
+3. Show the Facebook Login dialog listing the four permissions, then continue. Caption: *"We request pages_show_list, pages_read_engagement, pages_manage_posts, business_management."*
 4. Back in Post Pilot, the Page picker lists the user's Pages (`pages_show_list`). Tick the test Page and click **"বেছে নেওয়া পেজ কানেক্ট করুন"**.
 5. Go to **কম্পোজ**, type a caption, attach an image, add a first comment, and choose a time a couple of minutes ahead (shown as BST). Click **"শিডিউল করুন"**. Caption: *"The user schedules the post; nothing is posted without this action."*
 6. Show the calendar with the post marked **"শিডিউলড"**.
@@ -204,7 +204,7 @@ Scheduled posts are published by `GET /api/cron/publish`, which must run every m
 ```sql
 select cron.schedule('postpilot-publish', '* * * * *', $$
   select net.http_get(
-    url := 'https://postpilot-roan.vercel.app/postpilot/api/cron/publish',
+    url := 'https://postpilot-nine-rho.vercel.app/postpilot/api/cron/publish',
     headers := jsonb_build_object('Authorization', 'Bearer ' || (select secret from public.cron_keys where name = 'publisher')),
     timeout_milliseconds := 60000
   )
