@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { GoogleIcon } from "@/components/auth/auth-shell";
+import { FacebookIcon } from "@/components/auth/auth-shell";
 import { translateAuthError } from "@/lib/auth/errors";
 import { SIGNUP_URL } from "@/lib/env";
 import { getBrowserSupabase } from "@/lib/supabase/client";
@@ -16,7 +16,7 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"password" | "google" | null>(null);
+  const [busy, setBusy] = useState<"password" | "facebook" | null>(null);
 
   const continueUrl = `/auth/continue${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
@@ -34,11 +34,11 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
     router.refresh();
   }
 
-  async function onGoogle() {
+  async function onFacebook() {
     setError(null);
-    setBusy("google");
+    setBusy("facebook");
     const redirectTo = `${window.location.origin}${withBase("/auth/callback")}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
-    const { error: err } = await getBrowserSupabase().auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
+    const { error: err } = await getBrowserSupabase().auth.signInWithOAuth({ provider: "facebook", options: { redirectTo } });
     if (err) {
       setError(translateAuthError(err));
       setBusy(null);
@@ -58,9 +58,9 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
         )}
       </div>
 
-      <button type="button" onClick={onGoogle} className="btn-ghost w-full py-3" disabled={busy !== null}>
-        <GoogleIcon />
-        {busy === "google" ? "Google-এ নিয়ে যাওয়া হচ্ছে…" : "Google দিয়ে চালিয়ে যান"}
+      <button type="button" onClick={onFacebook} className="btn-ghost w-full py-3" disabled={busy !== null}>
+        <FacebookIcon />
+        {busy === "facebook" ? "Facebook-এ নিয়ে যাওয়া হচ্ছে…" : "Facebook দিয়ে চালিয়ে যান"}
       </button>
 
       <div className="flex items-center gap-3 text-xs text-fg-4" aria-hidden="true">
