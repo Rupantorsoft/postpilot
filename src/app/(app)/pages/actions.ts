@@ -88,23 +88,59 @@ export async function disconnectPageAction(formData: FormData) {
   redirect("/pages?disconnected=1");
 }
 
-/** Token health: asks Graph whether each Page token still works. */
-export async function checkTokensAction() {
+export type CheckTokensState = { ok: boolean; message: string; at: number } | null;
+
+/**
+ * Token health: asks Graph whether each Page token still works.
+ * Returns a per-run summary (instead of redirecting to a fixed ?checked=1 URL) so every click shows fresh feedback.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- signature required by useActionState
+export async function checkTokensAction(_prev: CheckTokensState, _formData: FormData): Promise<CheckTokensState> {
+  const at = Date.now();
+  await requireUser();
   const workspace = await requireWorkspace();
+  if (!canEdit(workspace.role)) return { ok: false, message: "টোকেন যাচাই করার অনুমতি আপনার নেই।", at };
+
   const db = getAdminSupabase();
-  const { data: accounts } = await db.from("social_accounts").select("id, page_id, encrypted_page_token").eq("workspace_id", workspace.id);
+  const { data: accounts, error } = await db
+    .from("social_accounts")
+    .select("id, page_id, page_name, encrypted_page_token")
+    .eq("workspace_id", workspace.id);
+  if (error) return { ok: false, message: "পেজের তথ্য আনা যায়নি। আবার চেষ্টা করুন।", at };
+  if (!accounts || accounts.length === 0) return { ok: false, message: "যাচাই করার মতো কোনো কানেক্ট করা পেজ নেই।", at };
+
   const key = serverEnv("TOKEN_ENCRYPTION_KEY");
   const graph = getGraph();
-  for (const a of accounts ?? []) {
-    let status: "active" | "expired" = "active";
-    try {
-      await graph.checkPageToken(a.page_id, decryptToken(a.encrypted_page_token, key));
-    } catch (err) {
-      if (err instanceof GraphError && (err.kind === "token_expired" || err.kind === "permission")) status = "expired";
-      else continue; // transient: leave status unchanged
-    }
-    await db.from("social_accounts").update({ token_status: status, token_checked_at: new Date().toISOString() }).eq("id", a.id);
-  }
+
+  const results = await Promise.all(
+    accounts.map(async (a): Promise<"active" | "expired" | "failed"> => {
+      let status: "active" | "expired";
+      try {
+        await graph.checkPageToken(a.page_id, decryptToken(a.encrypted_page_token, key));
+        status = "active";
+      } catch (err) {
+        if (err instanceof GraphError && (err.kind === "token_expired" || err.kind === "permission")) status = "expired";
+        else {
+          console.error("checkTokensAction: could not verify page", a.page_id, err);
+          return "failed"; // transient / undecryptable: leave the stored status unchanged
+        }
+      }
+      const { error: upErr } = await db
+        .from("social_accounts")
+        .update({ token_status: status, token_checked_at: new Date().toISOString() })
+        .eq("id", a.id);
+      return upErr ? "failed" : status;
+    }),
+  );
+
+  const active = results.filter((r) => r === "active").length;
+  const expired = results.filter((r) => r === "expired").length;
+  const failed = results.filter((r) => r === "failed").length;
+
   revalidatePath("/pages");
-  redirect("/pages?checked=1");
+
+  const parts = [`${active}টি সক্রিয়`];
+  if (expired) parts.push(`${expired}টির মেয়াদ শেষ — আবার কানেক্ট করুন`);
+  if (failed) parts.push(`${failed}টি যাচাই করা যায়নি (পরে আবার চেষ্টা করুন)`);
+  return { ok: expired === 0 && failed === 0, message: `টোকেন যাচাই শেষ: ${parts.join(", ")}।`, at };
 }

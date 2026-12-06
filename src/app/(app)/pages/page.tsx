@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { checkTokensAction, disconnectPageAction } from "./actions";
+import { disconnectPageAction } from "./actions";
+import { CheckTokensForm } from "./check-tokens-form";
 import { Icon } from "@/components/icons";
 import { MetaNotices } from "@/components/meta-notices";
 import { PageAvatar } from "@/components/page-avatar";
@@ -26,11 +27,7 @@ export default async function PagesPage({ searchParams }: { searchParams: Promis
           editable && (
             <>
               {pages.length > 0 && (
-                <form action={checkTokensAction}>
-                  <button className="btn-ghost btn-sm" type="submit">
-                    টোকেন যাচাই করুন
-                  </button>
-                </form>
+                <CheckTokensForm />
               )}
               <a href="/api/meta/connect" className="btn-primary btn-sm">
                 <Icon name="facebook" className="h-4 w-4" /> Facebook পেজ কানেক্ট করুন
@@ -40,6 +37,7 @@ export default async function PagesPage({ searchParams }: { searchParams: Promis
         }
       />
       <MetaNotices params={params} />
+      <div id="check-tokens-result" aria-live="polite" className="mb-6 empty:hidden" />
 
       {pages.length === 0 ? (
         <div className="card text-center">
