@@ -70,6 +70,15 @@ These are choices made while building Phase 1 autonomously. Each one can be revi
 
 - **Publisher trigger on Vercel Hobby:** Hobby allows only daily crons, so Supabase `pg_cron` calls `/api/cron/publish` every minute. The bearer key is generated inside Postgres (`public.cron_keys`, service role only) and the route reads it with the admin client, so no secret is copied by hand. `CRON_SECRET` is still accepted for local, e2e and a future Pro-plan Vercel Cron.
 
+## Platform admin
+- **`/admin` manages every account** (requested 2026-12-13): search and filter accounts, see and check their Pages, connect or disconnect a Page for them, set the monthly AI token limit, and suspend or restore sign-in.
+- **Who is an admin lives in `public.platform_admins`.** Only the service role can touch it, and there is no screen for adding admins, so a stolen admin session can't create more. Add one in the Supabase SQL editor.
+- **Every admin page and action calls `requireAdmin()`**; anyone else gets a 404. Errors while checking count as "not an admin".
+- **Admins never see a Page token.** Connecting a Page for a customer uses the admin's own Facebook login, so the admin needs access to that Page. The target workspace travels in the sealed OAuth cookies, and admin rights are checked again on save.
+- **Suspending blocks new sign-ins and session refresh** (Supabase Auth ban). An access token already issued works until it expires (up to 1 hour), and posts that were already scheduled still go out. Admins can't be suspended from the screen.
+- **Account search reads all users and filters in memory**, because Supabase Auth has no search. Fine for thousands of accounts; revisit beyond that.
+- **Every change is written to `audit_log`** with the admin as the actor.
+
 ## Designed for later phases
 - **Phase 2 (Brand DNA):** `pages_read_engagement` is already requested. Planned: a `brand_profiles` table (workspace_id, social_account_id, tone, language_mix, topics, best_times jsonb, edited_by), filled by a job that reads `/{page}/posts` and insights. The onboarding step "AI আপনার Brand DNA শিখছে…" is already in place.
 - **Phase 3 (AI generation and chat):**

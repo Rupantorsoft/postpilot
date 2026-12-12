@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/data/session";
 import { PENDING_COOKIE, openCookie, type PendingConnection } from "@/lib/meta/cookies";
 import { GraphError } from "@/lib/meta/graph";
 import { getGraph } from "@/lib/meta/server";
+import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "পেজ বেছে নিন" };
 
@@ -28,6 +29,10 @@ export default async function SelectPagesPage() {
     );
   }
 
+  const { data: target } = pending.admin
+    ? await getAdminSupabase().from("workspaces").select("name").eq("id", pending.ws).maybeSingle()
+    : { data: null };
+
   let pages: Array<{ id: string; name: string; canPublish: boolean; pictureUrl: string | null }> = [];
   let loadError = false;
   try {
@@ -44,7 +49,7 @@ export default async function SelectPagesPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="কোন পেজগুলো কানেক্ট করবেন?" description="যে পেজগুলোতে Post Pilot পোস্ট করবে সেগুলো বেছে নিন।" />
+      <PageHeader title="কোন পেজগুলো কানেক্ট করবেন?" description={target ? `পেজগুলো "${target.name}" ওয়ার্কস্পেসে কানেক্ট হবে।` : "যে পেজগুলোতে Post Pilot পোস্ট করবে সেগুলো বেছে নিন।"} />
       {loadError ? (
         <p className="notice-error" role="alert">
           Facebook থেকে পেজের তালিকা আনা যায়নি। আবার চেষ্টা করুন।

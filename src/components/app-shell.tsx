@@ -10,6 +10,7 @@ import type { ThemePref } from "@/lib/theme";
 
 type ShellProps = {
   user: { fullName: string; email: string; avatarUrl: string | null };
+  isAdmin: boolean;
   workspaces: SwitcherWorkspace[];
   activeWorkspaceId: string;
   theme: ThemePref;
@@ -21,7 +22,7 @@ type ShellProps = {
  * all) gets the full width. Left: brand + workspace. Middle: the four daily
  * destinations. Right: theme, new post, account.
  */
-export function AppShell({ children, user, workspaces, activeWorkspaceId, theme }: ShellProps) {
+export function AppShell({ children, user, isAdmin, workspaces, activeWorkspaceId, theme }: ShellProps) {
   return (
     <div className="relative min-h-dvh">
       <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden="true">
@@ -51,7 +52,7 @@ export function AppShell({ children, user, workspaces, activeWorkspaceId, theme 
               <Icon name="plus" className="h-4 w-4" />
               <span className="hidden sm:inline lg:hidden xl:inline">নতুন পোস্ট</span>
             </Link>
-            <ProfileMenu name={user.fullName} email={user.email} initials={userInitials(user.fullName)} avatarUrl={user.avatarUrl} theme={theme} />
+            <ProfileMenu name={user.fullName} email={user.email} initials={userInitials(user.fullName)} avatarUrl={user.avatarUrl} isAdmin={isAdmin} theme={theme} />
           </div>
         </div>
         <MobileNav />

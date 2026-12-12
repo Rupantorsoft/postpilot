@@ -13,7 +13,10 @@ export type AuditAction =
   | "workspace.create"
   | "workspace.delete"
   | "meta.deauthorize"
-  | "meta.data_deletion";
+  | "meta.data_deletion"
+  | "admin.suspend"
+  | "admin.restore"
+  | "admin.token_limit";
 
 export async function audit(entry: {
   workspaceId: string | null;

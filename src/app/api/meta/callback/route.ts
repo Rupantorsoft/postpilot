@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
     res.cookies.delete(STATE_COOKIE);
     res.cookies.set(
       PENDING_COOKIE,
-      sealCookie({ uid: saved.uid, ws: saved.ws, fbUserId: me.id, userToken: long.access_token, returnTo, exp: Date.now() + 15 * 60_000 }, "pending"),
+      sealCookie({ uid: saved.uid, ws: saved.ws, fbUserId: me.id, userToken: long.access_token, returnTo, admin: saved.admin, exp: Date.now() + 15 * 60_000 }, "pending"),
       cookieOptions(900),
     );
     return res;

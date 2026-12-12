@@ -13,10 +13,15 @@ type Props = {
   email: string;
   initials: string;
   avatarUrl: string | null;
+  isAdmin: boolean;
   theme: ThemePref;
 };
 
-const LINKS: Array<{ href: string; label: string; icon: IconName }> = [
+type MenuLink = { href: string; label: string; icon: IconName };
+
+const ADMIN_LINK: MenuLink = { href: "/admin", label: "অ্যাডমিন প্যানেল", icon: "shield" };
+
+const LINKS: MenuLink[] = [
   { href: "/settings", label: "প্রোফাইল ও সেটিংস", icon: "settings" },
   { href: "/workspaces", label: "ওয়ার্কস্পেস", icon: "layers" },
   { href: "/pages", label: "Facebook পেজসমূহ", icon: "facebook" },
@@ -24,7 +29,7 @@ const LINKS: Array<{ href: string; label: string; icon: IconName }> = [
 ];
 
 /** Avatar button in the top bar; the menu opens below it. */
-export function ProfileMenu({ name, email, initials, avatarUrl, theme }: Props) {
+export function ProfileMenu({ name, email, initials, avatarUrl, isAdmin, theme }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -90,7 +95,7 @@ export function ProfileMenu({ name, email, initials, avatarUrl, theme }: Props) 
           </div>
         </div>
         <div className="my-1 h-px bg-fg/[0.06]" />
-        {LINKS.map((l) => (
+        {(isAdmin ? [...LINKS, ADMIN_LINK] : LINKS).map((l) => (
           <Link
             key={l.href}
             href={l.href}

@@ -34,6 +34,11 @@ export async function recordAiUsage(entry: { workspaceId: string; userId: string
 /** Default monthly allowance per user; a profile's ai_monthly_token_limit overrides it. */
 export const DEFAULT_MONTHLY_TOKENS = Number(process.env.AI_MONTHLY_TOKEN_LIMIT) || 100_000;
 
+/** Start of the current calendar month in Bangladesh time: when allowances last reset. */
+export function monthStartDhaka(now = new Date()): Date {
+  return dhakaLocalToDate(`${dhakaDayKey(now).slice(0, 7)}-01T00:00`)!;
+}
+
 export type TokenBudget = {
   /** False when usage can't be read (e.g. the migration hasn't run). Chat is blocked then, so usage is never unmetered. */
   available: boolean;
@@ -51,7 +56,7 @@ export type TokenBudget = {
 export async function getTokenBudget(userId: string, now = new Date()): Promise<TokenBudget> {
   const today = dhakaDayKey(now);
   const [y, m] = today.split("-").map(Number);
-  const monthStart = dhakaLocalToDate(`${today.slice(0, 7)}-01T00:00`)!;
+  const monthStart = monthStartDhaka(now);
   const next = dhakaLocalToDate(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01T00:00`)!;
   const days = Array.from({ length: 14 }, (_, i) => addDaysToKey(today, i - 13));
   const since = new Date(Math.min(monthStart.getTime(), dhakaLocalToDate(`${days[0]}T00:00`)!.getTime())).toISOString();

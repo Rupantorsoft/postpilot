@@ -82,6 +82,13 @@ Migrations live in `supabase/migrations`:
   - `claim_due_posts` (`FOR UPDATE SKIP LOCKED`) and `release_stuck_posts`.
   - The private `post-media` bucket and its policies.
 
+The admin panel (`/admin`) needs `20261213000001_platform_admin.sql`. After applying it, make yourself an admin in the Supabase SQL editor:
+
+```sql
+insert into public.platform_admins (user_id)
+select id from auth.users where email = '<admin email>';
+```
+
 When the first migration was written, none of these tables existed in the live project. Every statement is idempotent anyway, and the auth trigger has a Post Pilot-specific name (`postpilot_on_auth_user_created`).
 
 Apply them to the hosted project with either option:
