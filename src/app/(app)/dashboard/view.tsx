@@ -287,7 +287,7 @@ export function DashboardView({
       title: "Facebook পেজ কানেক্ট",
       body: "অফিসিয়াল Meta API দিয়ে এক ক্লিকে কানেক্ট করুন।",
       done: pages.length > 0,
-      cta: { label: "পেজ কানেক্ট করুন", href: "/api/meta/connect", external: true },
+      cta: { label: "পেজ কানেক্ট করুন", href: withBase("/api/meta/connect"), external: true },
     },
     {
       title: "প্রথম পোস্ট লিখুন",
