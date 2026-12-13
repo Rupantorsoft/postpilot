@@ -3,11 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FacebookIcon } from "@/components/auth/auth-shell";
+import { FacebookIcon, GoogleIcon } from "@/components/auth/auth-shell";
 import { translateAuthError } from "@/lib/auth/errors";
 import { SIGNUP_URL } from "@/lib/env";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { withBase } from "@/lib/base-path";
+
+const PROVIDERS = [
+  { id: "google", name: "Google", Icon: GoogleIcon },
+  { id: "facebook", name: "Facebook", Icon: FacebookIcon },
+] as const;
+type Provider = (typeof PROVIDERS)[number]["id"];
 
 type Props = { initialEmail: string; registered: boolean; passwordReset: boolean; accountDeleted: boolean; next: string };
 
@@ -16,7 +22,7 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"password" | "facebook" | null>(null);
+  const [busy, setBusy] = useState<"password" | Provider | null>(null);
 
   const continueUrl = `/auth/continue${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
@@ -34,11 +40,11 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
     router.refresh();
   }
 
-  async function onFacebook() {
+  async function onProvider(provider: Provider) {
     setError(null);
-    setBusy("facebook");
+    setBusy(provider);
     const redirectTo = `${window.location.origin}${withBase("/auth/callback")}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
-    const { error: err } = await getBrowserSupabase().auth.signInWithOAuth({ provider: "facebook", options: { redirectTo } });
+    const { error: err } = await getBrowserSupabase().auth.signInWithOAuth({ provider, options: { redirectTo } });
     if (err) {
       setError(translateAuthError(err));
       setBusy(null);
@@ -58,10 +64,14 @@ export function LoginForm({ initialEmail, registered, passwordReset, accountDele
         )}
       </div>
 
-      <button type="button" onClick={onFacebook} className="btn-ghost w-full py-3" disabled={busy !== null}>
-        <FacebookIcon />
-        {busy === "facebook" ? "Facebook-এ নিয়ে যাওয়া হচ্ছে…" : "Facebook দিয়ে চালিয়ে যান"}
-      </button>
+      <div className="space-y-3">
+        {PROVIDERS.map(({ id, name, Icon }) => (
+          <button key={id} type="button" onClick={() => onProvider(id)} className="btn-ghost w-full py-3" disabled={busy !== null}>
+            <Icon />
+            {busy === id ? `${name}-এ নিয়ে যাওয়া হচ্ছে…` : `${name} দিয়ে চালিয়ে যান`}
+          </button>
+        ))}
+      </div>
 
       <div className="flex items-center gap-3 text-xs text-fg-4" aria-hidden="true">
         <span className="h-px flex-1 bg-fg/10" /> অথবা ইমেইল দিয়ে <span className="h-px flex-1 bg-fg/10" />
