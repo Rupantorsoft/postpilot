@@ -38,6 +38,7 @@ export type AdminAccount = {
 };
 
 export const ACCOUNTS_PER_PAGE = 25;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 const isSuspended = (u: User) => Boolean(u.banned_until && Date.parse(u.banned_until) > Date.now());
 const metaName = (u: User) => (u.user_metadata?.full_name || u.user_metadata?.name || u.email?.split("@")[0] || "—") as string;
@@ -65,7 +66,7 @@ export async function listAccounts({ q, filter, page }: { q: string; filter: Acc
   const since = monthStartDhaka().toISOString();
   const [users, broken, overview] = await Promise.all([
     allUsers(),
-    filter === "broken" ? ownersWithBrokenPages() : null,
+    ownersWithBrokenPages(),
     db.rpc("admin_overview", { since }).single<{ pages: number; broken_pages: number; tokens: number }>(),
   ]);
   if (overview.error) throw new Error(overview.error.message);
@@ -73,7 +74,7 @@ export async function listAccounts({ q, filter, page }: { q: string; filter: Acc
   const needle = q.trim().toLowerCase();
   const matches = users
     .filter((u) => filter !== "suspended" || isSuspended(u))
-    .filter((u) => !broken || broken.has(u.id))
+    .filter((u) => filter !== "broken" || broken.has(u.id))
     .filter((u) => !needle || u.email?.toLowerCase().includes(needle) || metaName(u).toLowerCase().includes(needle))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
@@ -108,13 +109,18 @@ export async function listAccounts({ q, filter, page }: { q: string; filter: Acc
     };
   });
 
+  const weekAgo = Date.now() - WEEK_MS;
   return {
     accounts,
+    /** Accounts behind each filter, before the search is applied. */
+    counts: { all: users.length, broken: users.filter((u) => broken.has(u.id)).length, suspended: users.filter(isSuspended).length },
     matched: matches.length,
     page: current,
     pageCount,
     stats: {
       accounts: users.length,
+      newAccounts: users.filter((u) => Date.parse(u.created_at) >= weekAgo).length,
+      activeAccounts: users.filter((u) => u.last_sign_in_at && Date.parse(u.last_sign_in_at) >= weekAgo).length,
       pages: Number(overview.data.pages),
       brokenPages: Number(overview.data.broken_pages),
       tokens: Number(overview.data.tokens),
