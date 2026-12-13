@@ -19,8 +19,8 @@ type ShellProps = {
 
 /**
  * One top bar, no sidebar, so every page (the studio's chat + canvas most of
- * all) gets the full width. Left: brand + workspace. Middle: the four daily
- * destinations. Right: theme, new post, account.
+ * all) gets the full width. Left: brand + workspace. Middle: the daily
+ * destinations, plus the admin panel for admins. Right: theme, new post, account.
  */
 export function AppShell({ children, user, isAdmin, workspaces, activeWorkspaceId, theme }: ShellProps) {
   return (
@@ -44,7 +44,7 @@ export function AppShell({ children, user, isAdmin, workspaces, activeWorkspaceI
             <WorkspaceSwitcher workspaces={workspaces} activeId={activeWorkspaceId} />
           </div>
 
-          <TopNav />
+          <TopNav isAdmin={isAdmin} />
 
           <div className="flex items-center justify-end gap-2 sm:gap-2.5">
             <ThemeButton initial={theme} />
@@ -55,7 +55,7 @@ export function AppShell({ children, user, isAdmin, workspaces, activeWorkspaceI
             <ProfileMenu name={user.fullName} email={user.email} initials={userInitials(user.fullName)} avatarUrl={user.avatarUrl} isAdmin={isAdmin} theme={theme} />
           </div>
         </div>
-        <MobileNav />
+        <MobileNav isAdmin={isAdmin} />
       </header>
 
       <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-8 lg:px-8">

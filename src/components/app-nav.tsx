@@ -14,6 +14,10 @@ const ITEMS: Item[] = [
   { href: "/pages", label: "পেজ", icon: "facebook" },
 ];
 
+/** Only for Rupantorsoft admins, so the panel is one click away from every page. */
+const ADMIN_ITEM: Item = { href: "/admin", label: "অ্যাডমিন", icon: "shield" };
+const itemsFor = (isAdmin: boolean) => (isAdmin ? [...ITEMS, ADMIN_ITEM] : ITEMS);
+
 function useIsActive() {
   const pathname = usePathname();
   return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
@@ -26,12 +30,12 @@ function Pending({ children }: { children: React.ReactNode }) {
 }
 
 /** Desktop: a segmented pill in the middle of the top bar. */
-export function TopNav() {
+export function TopNav({ isAdmin }: { isAdmin: boolean }) {
   const isActive = useIsActive();
   return (
     <nav aria-label="প্রধান নেভিগেশন" className="hidden lg:block">
       <ul className="flex items-center gap-0.5 rounded-full border border-fg/[0.07] bg-fg/[0.03] p-1">
-        {ITEMS.map((item) => {
+        {itemsFor(isAdmin).map((item) => {
           const active = isActive(item.href);
           return (
             <li key={item.href}>
@@ -55,13 +59,13 @@ export function TopNav() {
   );
 }
 
-/** Phone and tablet: the same four tabs as an even row under the bar. */
-export function MobileNav() {
+/** Phone and tablet: the same tabs as an even row under the bar. */
+export function MobileNav({ isAdmin }: { isAdmin: boolean }) {
   const isActive = useIsActive();
   return (
     <nav aria-label="প্রধান নেভিগেশন" className="px-3 pb-2 lg:hidden">
-      <ul className="mx-auto grid max-w-lg grid-cols-4 gap-1 rounded-xl border border-fg/[0.07] bg-fg/[0.03] p-0.5">
-        {ITEMS.map((item) => {
+      <ul className={`mx-auto grid ${isAdmin ? "max-w-2xl grid-cols-5" : "max-w-lg grid-cols-4"} gap-1 rounded-xl border border-fg/[0.07] bg-fg/[0.03] p-0.5`}>
+        {itemsFor(isAdmin).map((item) => {
           const active = isActive(item.href);
           return (
             <li key={item.href}>
@@ -73,7 +77,7 @@ export function MobileNav() {
                 }`}
               >
                 <Pending>
-                  <Icon name={item.icon} className={`hidden h-4 w-4 min-[400px]:block ${active ? "text-accent" : "text-fg-4"}`} />
+                  <Icon name={item.icon} className={`hidden h-4 w-4 ${isAdmin ? "sm:block" : "min-[400px]:block"} ${active ? "text-accent" : "text-fg-4"}`} />
                   <span className="truncate">{item.short ?? item.label}</span>
                 </Pending>
               </Link>

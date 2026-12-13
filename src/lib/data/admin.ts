@@ -134,17 +134,17 @@ export type AuditRow = { id: number; action: string; actor_id: string | null; de
 /** One account with the workspaces it owns. Null when the user doesn't exist. */
 export async function getAccount(userId: string) {
   const db = getAdminSupabase();
-  const { data: auth, error: authError } = await db.auth.admin.getUserById(userId);
+  const [{ data: auth, error: authError }, profile, workspaces, admin] = await Promise.all([
+    db.auth.admin.getUserById(userId),
+    db.from("profiles").select("full_name, avatar_url, ai_monthly_token_limit").eq("id", userId).maybeSingle(),
+    db.from("workspaces").select(`id, name, social_accounts ( workspace_id, ${PAGE_COLUMNS} )`).eq("owner_id", userId).order("created_at"),
+    isPlatformAdmin(userId),
+  ]);
   if (authError) {
     if (authError.status === 404) return null;
     throw new Error(authError.message);
   }
   const u = auth.user;
-  const [profile, workspaces, admin] = await Promise.all([
-    db.from("profiles").select("full_name, avatar_url, ai_monthly_token_limit").eq("id", userId).maybeSingle(),
-    db.from("workspaces").select(`id, name, social_accounts ( workspace_id, ${PAGE_COLUMNS} )`).eq("owner_id", userId).order("created_at"),
-    isPlatformAdmin(userId),
-  ]);
   const failed = profile.error ?? workspaces.error;
   if (failed) throw new Error(failed.message);
 

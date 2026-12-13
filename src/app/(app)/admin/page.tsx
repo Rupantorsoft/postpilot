@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LinkPending, SearchForm } from "./pending";
 import { Badge, IconChip, timeAgo, type ChipTone } from "./ui";
 import { Icon, type IconName } from "@/components/icons";
 import { PageAvatar } from "@/components/page-avatar";
@@ -56,7 +57,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             stats.brokenPages > 0 ? (
               <Link href="/admin?filter=broken" className="inline-flex items-center gap-1 font-semibold text-danger underline-offset-4 hover:underline">
                 {formatTokens(stats.brokenPages)}টিতে সমস্যা, দেখুন
-                <Icon name="arrow-right" className="h-3.5 w-3.5 shrink-0" />
+                <LinkPending>
+                  <Icon name="arrow-right" className="h-3.5 w-3.5 shrink-0" />
+                </LinkPending>
               </Link>
             ) : (
               "সব পেজের সংযোগ ঠিক আছে"
@@ -86,7 +89,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       }`}
                     >
                       {f.label}
-                      <span className={`text-xs ${f.value === "broken" && counts.broken > 0 ? "font-semibold text-danger" : "text-fg-3"}`}>{formatTokens(counts[f.value])}</span>
+                      <LinkPending>
+                        <span className={`text-xs ${f.value === "broken" && counts.broken > 0 ? "font-semibold text-danger" : "text-fg-3"}`}>{formatTokens(counts[f.value])}</span>
+                      </LinkPending>
                     </Link>
                   </li>
                 );
@@ -94,7 +99,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </ul>
           </nav>
           <search>
-            <form className="flex gap-2">
+            <SearchForm>
               {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
               <input
                 key={q}
@@ -105,10 +110,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 placeholder="নাম বা ইমেইল"
                 className="form-field min-w-0 py-2 lg:w-60"
               />
-              <button type="submit" className="btn-ghost btn-sm shrink-0">
-                খুঁজুন
-              </button>
-            </form>
+            </SearchForm>
           </search>
         </div>
 
@@ -118,7 +120,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               “<strong className="font-semibold text-fg">{q}</strong>” খুঁজে {formatTokens(matched)}টি পাওয়া গেছে
             </span>
             <Link href={href({ q: "" })} className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
-              <Icon name="x" className="h-3.5 w-3.5" /> খোঁজা মুছুন
+              <LinkPending>
+                <Icon name="x" className="h-3.5 w-3.5" />
+              </LinkPending>
+              খোঁজা মুছুন
             </Link>
           </p>
         )}
@@ -159,7 +164,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <nav aria-label="পাতা" className="flex items-center gap-3">
                 {page > 1 && (
                   <Link href={href({ page: page - 1 })} className="btn-ghost btn-sm">
-                    আগের
+                    <LinkPending>আগের</LinkPending>
                   </Link>
                 )}
                 <span>
@@ -167,7 +172,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </span>
                 {page < pageCount && (
                   <Link href={href({ page: page + 1 })} className="btn-ghost btn-sm">
-                    পরের
+                    <LinkPending>পরের</LinkPending>
                   </Link>
                 )}
               </nav>
