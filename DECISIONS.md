@@ -60,10 +60,10 @@ These are choices made while building Phase 1 autonomously. Each one can be revi
 - **The profile timezone is stored** (default `Asia/Dhaka`). In Phase 1, scheduling and display are always in BST, because the product targets Bangladesh. The settings page says so.
 - **Character counter:** the spec only asks for a count, so the composer caps captions at 5,000 characters. Facebook allows about 63k; the database constraint allows that much.
 - **Account deletion:**
-  1. Call `auth.admin.deleteUser`; every table cascades from `auth.users`. The login is shared with ReachFlow and BazarOS, so the screen warns about those too.
+  1. Ask `postpilot_login_used_elsewhere`: the login is shared with ReachFlow, BazarOS and the website's CMS. If one of them uses it, `postpilot_delete_data` removes only Post Pilot's data and the login stays. If not, `auth.admin.deleteUser` runs and every table cascades from `auth.users`. A failed check keeps the login.
   2. Remove the storage files of the user's own workspaces.
   3. Write an anonymous `account.delete` entry to the audit log.
-  4. Sign out locally and redirect to `/login?deleted=1`, which shows the Bangla confirmation.
+  4. Sign out locally and redirect to `/login?deleted=1`, or to `/account-deleted` when the login was kept. Opening Post Pilot again with a kept login starts an empty workspace (`postpilot_start_again`).
 
 - **Light and dark themes.** Colours are semantic tokens (`fg`, `fg-2`…`fg-5`, `canvas`, `surface`, `raised`, `accent`, `success`, `danger`, `warning`) defined in `globals.css` from `--pp-*` variables. Dark is the default; light follows the OS unless the user picks one, stored in the `pp_theme` cookie so the server renders the right theme with no flash. Use these tokens, never `white`/`slate-*`, so new screens work in both themes.
 - **AI Studio** (`/studio`): chat on the left, an editable canvas of Facebook-style post cards on the right (tabs on phones). `/api/studio/chat` streams NDJSON from Google Gemini (`gemini-3.5-flash-lite`, minimal thinking, via `@google/genai`; chosen 2026-12-02 because the team has a Google AI Studio key). Gemini places posts with an `add_post_drafts` function; the route validates the arguments, strips Markdown bold (Facebook shows plain text), sends the drafts to the canvas, and lets the model continue for up to 5 rounds (10 posts per call); the last round cannot call the function, so the history never ends on an unanswered call. The SDK chat helper builds the history, and the browser sends it back unedited (Gemini requires its thought signatures to come back as received); it is kept in `sessionStorage` per workspace. Canvas cards save as drafts only; nothing is published without the user scheduling it.
@@ -77,7 +77,7 @@ These are choices made while building Phase 1 autonomously. Each one can be revi
 - **Who is an admin lives in `public.platform_admins`.** Only the service role can touch it, and there is no screen for adding admins, so a stolen admin session can't create more. Add one in the Supabase SQL editor.
 - **Every admin page and action calls `requireAdmin()`**; anyone else gets a 404. Errors while checking count as "not an admin".
 - **Admins never see a Page token.** Connecting a Page for a customer uses the admin's own Facebook login, so the admin needs access to that Page. The target workspace travels in the sealed OAuth cookies, and admin rights are checked again on save.
-- **Suspending blocks new sign-ins and session refresh** (Supabase Auth ban). An access token already issued works until it expires (up to 1 hour), and posts that were already scheduled still go out. Admins can't be suspended from the screen.
+- **Suspending works in Post Pilot only** (`public.postpilot_suspensions`), because the login is shared. RLS refuses workspace data at once and every page leads to `/suspended`. Posts that were already scheduled still go out. Admins can't be suspended from the screen. Accounts suspended before 2026-12-23 are still banned from the shared login until an admin restores them.
 - **Account search reads all users and filters in memory**, because Supabase Auth has no search. Fine for thousands of accounts; revisit beyond that.
 - **Every change is written to `audit_log`** with the admin as the actor.
 

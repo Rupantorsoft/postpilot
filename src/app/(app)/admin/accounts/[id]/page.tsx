@@ -231,7 +231,7 @@ export default async function AdminAccountPage({ params, searchParams }: Props) 
                 অ্যাকাউন্টের অ্যাক্সেস
               </h2>
               <p className="mt-2 text-sm text-fg-3">
-                {account.suspended ? "এই অ্যাকাউন্ট স্থগিত আছে, তাই লগইন করা যাচ্ছে না।" : "স্থগিত করলে এই অ্যাকাউন্ট দিয়ে আর লগইন করা যাবে না। পরে আবার চালু করতে পারবেন।"}
+                {account.suspended ? "এই অ্যাকাউন্ট স্থগিত আছে, তাই Post Pilot ব্যবহার করা যাচ্ছে না।" : "স্থগিত করলে এই অ্যাকাউন্ট দিয়ে আর Post Pilot ব্যবহার করা যাবে না। ReachFlow ও BazarOS আগের মতো চলবে। পরে আবার চালু করতে পারবেন।"}
               </p>
               <form action={setSuspendedAction} className="mt-4">
                 <input type="hidden" name="accountId" value={account.id} />
@@ -244,7 +244,7 @@ export default async function AdminAccountPage({ params, searchParams }: Props) 
                   <ConfirmDialog
                     className="btn-danger btn-sm"
                     title={`“${account.name}” স্থগিত করবেন?`}
-                    points={["নতুন করে লগইন করা যাবে না।", "এখন লগইন করা থাকলে সর্বোচ্চ ১ ঘণ্টার মধ্যে বের হয়ে যাবে।", "আগে শিডিউল করা পোস্ট তবু পাবলিশ হবে।"]}
+                    points={["Post Pilot সঙ্গে সঙ্গে বন্ধ হয়ে যাবে।", "ReachFlow ও BazarOS আগের মতোই চলবে।", "আগে শিডিউল করা পোস্ট তবু পাবলিশ হবে।"]}
                     confirmLabel="হ্যাঁ, স্থগিত করুন"
                   >
                     অ্যাকাউন্ট স্থগিত করুন

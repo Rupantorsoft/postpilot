@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { getAdminSupabase } from "@/lib/supabase/admin";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 export type CurrentUser = { id: string; email: string; fullName: string; timezone: string; avatarUrl: string | null };
@@ -29,11 +30,26 @@ const getClaims = cache(async (): Promise<Claims> => {
   return { sub: claims.sub, email: (claims.email as string | undefined) ?? "", meta: (claims.user_metadata as Claims["meta"]) ?? {} };
 });
 
-/** Data access layer: the signed-in user, or a redirect to /login. */
+/**
+ * Sends a suspended account to /suspended. A failed check lets the request on:
+ * RLS refuses a suspended person's workspace data by itself.
+ */
+const requireNotSuspended = cache(async (): Promise<void> => {
+  const { sub } = await getClaims();
+  const supabase = await getServerSupabase();
+  const { data, error } = await supabase.from("postpilot_suspensions").select("user_id").eq("user_id", sub).maybeSingle();
+  if (error) console.error("Suspension check failed", error.message);
+  if (data) redirect("/suspended");
+});
+
+/** Data access layer: the signed-in user, or a redirect to /login (or /suspended). */
 export const requireUser = cache(async (): Promise<CurrentUser> => {
   const claims = await getClaims();
   const supabase = await getServerSupabase();
-  const { data: profile } = await supabase.from("profiles").select("full_name, timezone, avatar_url").eq("id", claims.sub).maybeSingle();
+  const [{ data: profile }] = await Promise.all([
+    supabase.from("profiles").select("full_name, timezone, avatar_url").eq("id", claims.sub).maybeSingle(),
+    requireNotSuspended(),
+  ]);
   return {
     id: claims.sub,
     email: claims.email,
@@ -50,10 +66,18 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
 export const listWorkspaces = cache(async (): Promise<WorkspaceSummary[]> => {
   const userId = (await getClaims()).sub;
   const supabase = await getServerSupabase();
-  const { data, error } = await supabase
-    .from("workspace_members")
-    .select("role, workspaces ( id, name, owner_id, created_at, social_accounts ( id, page_name, page_picture_url, token_status, created_at ) )")
-    .eq("user_id", userId);
+  const read = () =>
+    supabase
+      .from("workspace_members")
+      .select("role, workspaces ( id, name, owner_id, created_at, social_accounts ( id, page_name, page_picture_url, token_status, created_at ) )")
+      .eq("user_id", userId);
+  let [{ data, error }] = await Promise.all([read(), requireNotSuspended()]);
+  if (!error && data?.length === 0) {
+    // They deleted their Post Pilot data, kept the login for another product, and are back.
+    const started = await getAdminSupabase().rpc("postpilot_start_again", { p_user: userId });
+    if (started.error) throw new Error(started.error.message);
+    ({ data, error } = await read());
+  }
   if (error) throw new Error(error.message);
   type Row = {
     role: WorkspaceRole;
@@ -88,8 +112,7 @@ export const requireWorkspace = cache(async (): Promise<WorkspaceContext> => {
   const wanted = jar.get(ACTIVE_WORKSPACE_COOKIE)?.value;
   const current = all.find((w) => w.id === wanted) ?? all[0];
   if (!current) {
-    // The signup trigger should always create one; this only happens if the
-    // migration ran after the account existed and the backfill was skipped.
+    // The signup trigger and listWorkspaces() create one, so this should never happen.
     throw new Error("No workspace found for this user");
   }
   return { id: current.id, name: current.name, role: current.role };

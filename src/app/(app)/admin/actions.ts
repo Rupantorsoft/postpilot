@@ -11,8 +11,6 @@ import { getAdminSupabase } from "@/lib/supabase/admin";
 
 const uuid = z.uuid();
 const MAX_TOKEN_LIMIT = 100_000_000;
-/** Supabase Auth has no "forever": 100 years. */
-const SUSPEND_FOR = "876000h";
 
 /** Back to the account with a notice. An id that isn't a uuid goes to the list. */
 function back(accountId: unknown, notice: string): never {
@@ -22,7 +20,10 @@ function back(accountId: unknown, notice: string): never {
   redirect(`/admin/accounts/${id.data}?notice=${notice}`);
 }
 
-/** Suspends or restores sign-in for an account. Admins can't be suspended here, so nobody can lock the team out. */
+/**
+ * Suspends or restores an account in Post Pilot only: the login is shared with ReachFlow and BazarOS.
+ * Admins can't be suspended here, so nobody can lock the team out.
+ */
 export async function setSuspendedAction(formData: FormData) {
   const admin = await requireAdmin();
   const id = uuid.safeParse(formData.get("accountId"));
@@ -30,7 +31,12 @@ export async function setSuspendedAction(formData: FormData) {
   if (!id.success) back(null, "error");
   if (suspend && (id.data === admin.id || (await isPlatformAdmin(id.data)))) back(id.data, "admin_protected");
 
-  const { error } = await getAdminSupabase().auth.admin.updateUserById(id.data, { ban_duration: suspend ? SUSPEND_FOR : "none" });
+  const db = getAdminSupabase();
+  let { error }: { error: { message: string } | null } = suspend
+    ? await db.from("postpilot_suspensions").upsert({ user_id: id.data, created_by: admin.id })
+    : await db.from("postpilot_suspensions").delete().eq("user_id", id.data);
+  // Accounts suspended before this table existed were banned from the shared login; restoring lifts that too.
+  if (!error && !suspend) ({ error } = await db.auth.admin.updateUserById(id.data, { ban_duration: "none" }));
   if (error) {
     console.error("Admin suspend/restore failed", error.message);
     back(id.data, "error");
