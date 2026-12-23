@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { getServerSupabase } from "@/lib/supabase/server";
+import { SHARED_SESSION } from "@/lib/supabase/session-cookie";
 
 export type CurrentUser = { id: string; email: string; fullName: string; timezone: string; avatarUrl: string | null };
 export type WorkspaceRole = "owner" | "editor" | "approver";
@@ -31,15 +32,21 @@ const getClaims = cache(async (): Promise<Claims> => {
 });
 
 /**
- * Sends a suspended account to /suspended. A failed check lets the request on:
- * RLS refuses a suspended person's workspace data by itself.
+ * Sends a suspended account, or one whose organization has Post Pilot turned off in the website's admin, to
+ * /suspended. A failed check lets the request on: RLS refuses their workspace data by itself.
  */
-const requireNotSuspended = cache(async (): Promise<void> => {
+const requireOpen = cache(async (): Promise<void> => {
   const { sub } = await getClaims();
   const supabase = await getServerSupabase();
-  const { data, error } = await supabase.from("postpilot_suspensions").select("user_id").eq("user_id", sub).maybeSingle();
-  if (error) console.error("Suspension check failed", error.message);
-  if (data) redirect("/suspended");
+  const [suspended, closed] = await Promise.all([
+    supabase.from("postpilot_suspensions").select("user_id").eq("user_id", sub).maybeSingle(),
+    // From the website's database files, so it exists only next to the shared login.
+    SHARED_SESSION ? supabase.rpc("app_closed", { p_app: "postpilot" }) : { data: false, error: null },
+  ]);
+  if (suspended.error) console.error("Suspension check failed", suspended.error.message);
+  if (closed.error) console.error("App check failed", closed.error.message);
+  if (suspended.data) redirect("/suspended");
+  if (closed.data) redirect("/suspended?reason=off");
 });
 
 /** Data access layer: the signed-in user, or a redirect to /login (or /suspended). */
@@ -48,7 +55,7 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
   const supabase = await getServerSupabase();
   const [{ data: profile }] = await Promise.all([
     supabase.from("profiles").select("full_name, timezone, avatar_url").eq("id", claims.sub).maybeSingle(),
-    requireNotSuspended(),
+    requireOpen(),
   ]);
   return {
     id: claims.sub,
@@ -71,7 +78,7 @@ export const listWorkspaces = cache(async (): Promise<WorkspaceSummary[]> => {
       .from("workspace_members")
       .select("role, workspaces ( id, name, owner_id, created_at, social_accounts ( id, page_name, page_picture_url, token_status, created_at ) )")
       .eq("user_id", userId);
-  let [{ data, error }] = await Promise.all([read(), requireNotSuspended()]);
+  let [{ data, error }] = await Promise.all([read(), requireOpen()]);
   if (!error && data?.length === 0) {
     // They deleted their Post Pilot data, kept the login for another product, and are back.
     const started = await getAdminSupabase().rpc("postpilot_start_again", { p_user: userId });

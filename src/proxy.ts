@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
-import { buildExternalLoginUrl, isInAppLogin, isPublicPath } from "@/lib/auth/routes";
+import { buildExternalLoginUrl, isInAppLogin, isPublicPath, safeNextPath } from "@/lib/auth/routes";
+import { SHARED_SESSION, ownSessionCookies, sessionCookieOptions, sharedLoginUrl } from "@/lib/supabase/session-cookie";
 
 /**
  * Refreshes the Supabase session cookie on every request and keeps
@@ -12,6 +13,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(publicEnv.supabaseUrl, publicEnv.supabasePublishableKey, {
+    cookieOptions: sessionCookieOptions,
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet) => {
@@ -44,6 +46,7 @@ export async function proxy(request: NextRequest) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
     const next = pathname !== "/" ? pathname + request.nextUrl.search : undefined;
+    if (SHARED_SESSION) return withSession(NextResponse.redirect(sharedLoginUrl(next)));
     if (!isInAppLogin(publicEnv.loginUrl)) {
       return withSession(NextResponse.redirect(buildExternalLoginUrl(publicEnv.loginUrl, { next })));
     }
@@ -59,6 +62,13 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/dashboard";
     url.search = "";
     return withSession(NextResponse.redirect(url));
+  }
+
+  if (SHARED_SESSION) {
+    if (pathname === "/login") return withSession(NextResponse.redirect(sharedLoginUrl(safeNextPath(request.nextUrl.searchParams.get("next"), ""))));
+    if (pathname.startsWith("/auth/reset")) return withSession(NextResponse.redirect(new URL("/auth/forgot", publicEnv.appUrl)));
+    // Left from before the shared login.
+    for (const name of ownSessionCookies(request.cookies.getAll().map((c) => c.name))) response.cookies.set(name, "", { path: "/", expires: new Date(0) });
   }
 
   return response;
