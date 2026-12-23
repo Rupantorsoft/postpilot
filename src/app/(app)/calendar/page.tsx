@@ -23,6 +23,8 @@ const DONE: Record<string, string> = {
 };
 const ERRORS: Record<string, string> = {
   time: "সময়টি সঠিক নয় বা পেরিয়ে গেছে।",
+  page: "এই পেজের Facebook অনুমতির মেয়াদ শেষ। আগে পেজটি আবার কানেক্ট করুন, তারপর শিডিউল করুন।",
+  copy: "পোস্টটি কপি করা যায়নি। আবার চেষ্টা করুন।",
   state: "এই অবস্থায় পোস্টটি পরিবর্তন করা যাবে না।",
   forbidden: "এই কাজটি করার অনুমতি আপনার নেই।",
   notfound: "পোস্টটি খুঁজে পাওয়া যায়নি।",
@@ -148,7 +150,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                     {items.slice(0, 3).map((p) => (
                       <li key={p.id}>
                         <Link href={`/compose?id=${p.id}`} className="block truncate rounded-md bg-fg/5 px-1.5 py-1 text-[11px] text-fg hover:bg-fg/10" title={p.caption}>
-                          <span className="mr-1 text-fg-3">{formatBstTime(p.scheduled_at!)}</span>
+                          <span className="mr-1 text-fg-3">{formatBstTime(p.published_at ?? p.scheduled_at!)}</span>
                           <StatusDot status={p.status} />
                           {p.caption || "ছবি"}
                         </Link>

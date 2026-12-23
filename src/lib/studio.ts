@@ -26,4 +26,5 @@ export type StudioEvent =
   | { type: "usage"; used: number; limit: number; remaining: number }
   | { type: "error"; message: string };
 
-export const STUDIO_LIMITS = { messageChars: 4000, historyItems: 80, historyBytes: 400_000 } as const;
+/** The SDK stores every streamed chunk as its own history item, so historyBytes is the real limit. */
+export const STUDIO_LIMITS = { messageChars: 4000, historyItems: 4000, historyBytes: 400_000 } as const;

@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { redirectInApp } from "@/lib/redirect-in-app";
 import { publicEnv } from "@/lib/env";
 

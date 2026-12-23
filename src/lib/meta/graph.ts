@@ -10,7 +10,8 @@ export type GraphConfig = {
   fetchImpl?: typeof fetch;
 };
 
-export type GraphErrorKind = "token_expired" | "permission" | "rate_limited" | "transient" | "invalid_request";
+/** "unknown_outcome": a write was sent but no answer came back, so Facebook may or may not have done it. */
+export type GraphErrorKind = "token_expired" | "permission" | "rate_limited" | "transient" | "invalid_request" | "unknown_outcome";
 
 export class GraphError extends Error {
   constructor(
@@ -45,6 +46,15 @@ export function classifyGraphError(status: number, body: unknown): GraphError {
   return new GraphError(message, kind, code, subcode, status);
 }
 
+/** Connection failures that happen before anything is sent, so repeating the call is safe. */
+const NEVER_SENT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+
+function networkError(method: string, e: unknown): GraphError {
+  const code = (e as { cause?: { code?: string } } | null)?.cause?.code;
+  const safeToRepeat = method === "GET" || (code !== undefined && NEVER_SENT.has(code));
+  return new GraphError(e instanceof Error ? e.message : "Network error", safeToRepeat ? "transient" : "unknown_outcome", null, null, 0);
+}
+
 export function createGraphClient(config: GraphConfig) {
   const fetchImpl = config.fetchImpl ?? fetch;
   const root = `${config.baseUrl.replace(/\/$/, "")}/${config.version}`;
@@ -65,10 +75,11 @@ export function createGraphClient(config: GraphConfig) {
         body,
         headers: body ? { "content-type": "application/x-www-form-urlencoded" } : undefined,
         cache: "no-store",
-        signal: AbortSignal.timeout(20_000),
+        // Facebook downloads the image during a photo post, which can be slow.
+        signal: AbortSignal.timeout(method === "GET" ? 20_000 : 30_000),
       });
     } catch (e) {
-      throw new GraphError(e instanceof Error ? e.message : "Network error", "transient", null, null, 0);
+      throw networkError(method, e);
     }
     const json = await res.json().catch(() => ({}));
     if (!res.ok || (json as { error?: unknown }).error) throw classifyGraphError(res.status, json);
@@ -101,23 +112,24 @@ export function createGraphClient(config: GraphConfig) {
       type RawPage = { id: string; name: string; access_token?: string; tasks?: string[]; picture?: { data?: { url?: string } } };
       const fields = "id,name,access_token,tasks,picture{url}";
       const res = await call<{ data: RawPage[] }>("GET", "/me/accounts", { access_token: userToken, fields, limit: "100" });
-      let raw = res.data;
+      const seen = new Map(res.data.map((p) => [p.id, p]));
 
       // Pages managed through a Meta Business portfolio are missing from
       // /me/accounts; they are reachable through the user's businesses
-      // (needs business_management).
-      if (raw.length === 0) {
-        const biz = await call<{ data: Array<{ id: string; owned_pages?: { data: RawPage[] }; client_pages?: { data: RawPage[] } }> }>(
-          "GET",
-          "/me/businesses",
-          { access_token: userToken, fields: `owned_pages.limit(100){${fields}},client_pages.limit(100){${fields}}`, limit: "50" },
-        ).catch(() => ({ data: [] }));
-        const seen = new Map<string, RawPage>();
-        for (const b of biz.data) for (const p of [...(b.owned_pages?.data ?? []), ...(b.client_pages?.data ?? [])]) seen.set(p.id, p);
-        raw = [...seen.values()];
+      // (needs business_management). Always look there too: someone can manage
+      // both kinds.
+      const biz = await call<{ data: Array<{ id: string; owned_pages?: { data: RawPage[] }; client_pages?: { data: RawPage[] } }> }>(
+        "GET",
+        "/me/businesses",
+        { access_token: userToken, fields: `owned_pages.limit(100){${fields}},client_pages.limit(100){${fields}}`, limit: "50" },
+      ).catch(() => ({ data: [] }));
+      for (const b of biz.data ?? []) {
+        for (const p of [...(b.owned_pages?.data ?? []), ...(b.client_pages?.data ?? [])]) {
+          if (!seen.get(p.id)?.access_token) seen.set(p.id, p);
+        }
       }
 
-      return raw
+      return [...seen.values()]
         .filter((p) => Boolean(p.access_token))
         .map((p) => ({
           id: p.id,

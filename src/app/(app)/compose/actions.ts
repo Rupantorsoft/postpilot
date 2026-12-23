@@ -16,6 +16,13 @@ export type ComposerState = { ok: false; message: string; fieldErrors?: Record<s
 
 const str = (v: FormDataEntryValue | null) => (typeof v === "string" && v !== "" ? v : undefined);
 
+async function pageIsActive(workspaceId: string, socialAccountId: string | null | undefined): Promise<boolean> {
+  if (!socialAccountId) return false;
+  const supabase = await getServerSupabase();
+  const { data } = await supabase.from("social_accounts").select("token_status").eq("id", socialAccountId).eq("workspace_id", workspaceId).maybeSingle();
+  return data?.token_status === "active";
+}
+
 export async function savePostAction(_prev: ComposerState, formData: FormData): Promise<ComposerState> {
   const user = await requireUser();
   const workspace = await requireWorkspace();
@@ -42,6 +49,12 @@ export async function savePostAction(_prev: ComposerState, formData: FormData): 
   // Uploaded files must live in this workspace's folder.
   if (v.mediaPath && !v.mediaPath.startsWith(`${workspace.id}/`)) {
     return { ok: false, message: "ছবির ফাইলটি সঠিক নয়। আবার আপলোড করুন।" };
+  }
+
+  // Never queue a post that is bound to fail.
+  if (v.intent === "schedule" && !(await pageIsActive(workspace.id, v.socialAccountId))) {
+    const message = "এই পেজের Facebook অনুমতির মেয়াদ শেষ। আগে পেজটি আবার কানেক্ট করুন।";
+    return { ok: false, message, fieldErrors: { socialAccountId: message } };
   }
 
   const scheduledAt =
@@ -102,7 +115,9 @@ function backTo(formData: FormData, flag: string) {
 export async function cancelPostAction(formData: FormData) {
   const { supabase, post } = await loadOwnPost(formData);
   if (!["draft", "approved", "scheduled", "failed"].includes(post.status)) redirect("/calendar?error=state");
-  await supabase.from("posts").update({ status: "cancelled" }).eq("id", post.id);
+  // The publisher may have picked the post up since it was loaded; the database then refuses the change.
+  const { data: changed, error } = await supabase.from("posts").update({ status: "cancelled" }).eq("id", post.id).select("id");
+  if (error || !changed.length) redirect("/calendar?view=list&error=state");
   backTo(formData, "cancelled");
 }
 
@@ -116,9 +131,10 @@ export async function duplicatePostAction(formData: FormData) {
     const ext = first.path.split(".").pop();
     const newPath = `${workspace.id}/${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage.from(MEDIA_BUCKET).copy(first.path, newPath);
-    if (!error) media = [{ ...first, path: newPath }];
+    if (error) redirect("/calendar?view=list&error=copy");
+    media = [{ ...first, path: newPath }];
   }
-  await supabase.from("posts").insert({
+  const { error: insertError } = await supabase.from("posts").insert({
     workspace_id: workspace.id,
     social_account_id: post.social_account_id,
     caption: post.caption,
@@ -128,16 +144,22 @@ export async function duplicatePostAction(formData: FormData) {
     scheduled_at: null,
     created_by: user.id,
   });
+  if (insertError) {
+    await removeMediaForPosts(getAdminSupabase(), [{ media }]);
+    redirect("/calendar?view=list&error=copy");
+  }
   backTo(formData, "duplicated");
 }
 
 export async function reschedulePostAction(formData: FormData) {
-  const { supabase, post } = await loadOwnPost(formData);
+  const { supabase, post, workspace } = await loadOwnPost(formData);
   const when = dhakaLocalToDate(String(formData.get("scheduledLocal") ?? ""));
   if (!when || when.getTime() < Date.now() - 60_000) redirect("/calendar?view=list&error=time");
   if (!post.social_account_id) redirect(`/compose?id=${post.id}`);
   if (post.status === "publishing" || post.status === "published") redirect("/calendar?error=state");
-  await supabase.from("posts").update({ status: "scheduled", scheduled_at: when.toISOString() }).eq("id", post.id);
+  if (!(await pageIsActive(workspace.id, post.social_account_id))) redirect("/calendar?view=list&error=page");
+  const { data: changed, error } = await supabase.from("posts").update({ status: "scheduled", scheduled_at: when.toISOString() }).eq("id", post.id).select("id");
+  if (error || !changed.length) redirect("/calendar?view=list&error=state");
   backTo(formData, "rescheduled");
 }
 
@@ -145,8 +167,10 @@ export async function deletePostAction(formData: FormData) {
   const user = await requireUser();
   const { supabase, post, workspace } = await loadOwnPost(formData);
   if (post.status === "publishing") redirect("/calendar?error=state");
+  // Row first: if the publisher has just claimed the post, its image must stay.
+  const { data: deleted, error } = await supabase.from("posts").delete().eq("id", post.id).neq("status", "publishing").select("id");
+  if (error || !deleted.length) redirect("/calendar?view=list&error=state");
   await removeMediaForPosts(getAdminSupabase(), [post]);
-  await supabase.from("posts").delete().eq("id", post.id);
   await audit({ workspaceId: workspace.id, actorId: user.id, action: "post.delete", targetId: post.id, details: { status: post.status } });
   backTo(formData, "deleted");
 }

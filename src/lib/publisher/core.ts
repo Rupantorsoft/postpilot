@@ -7,6 +7,11 @@ import { GraphError, type GraphClient } from "@/lib/meta/graph";
  */
 export const MAX_ATTEMPTS = 3;
 const BASE_DELAY_MS = 60_000;
+/** Stop starting new posts after this long, so the last one finishes within the route's maxDuration. */
+export const RUN_BUDGET_MS = 50_000;
+
+/** The image could not be read from storage. Nothing was sent to Facebook, so it is safe to retry. */
+class MediaError extends Error {}
 
 /** Exponential backoff: 1 min after the 1st failure, 4 min after the 2nd. */
 export function retryDelayMs(attemptsSoFar: number): number {
@@ -61,10 +66,13 @@ export function bnGraphError(err: unknown): string {
         return "Facebook সাময়িকভাবে অনুরোধ সীমিত করেছে। কিছুক্ষণ পর আবার চেষ্টা করা হবে।";
       case "transient":
         return "Facebook-এর সাথে সংযোগে সাময়িক সমস্যা হয়েছে।";
+      case "unknown_outcome":
+        return "Facebook সময়মতো উত্তর দেয়নি, তাই এটি পেজে গেছে কিনা নিশ্চিত নয়। আগে পেজটি দেখে নিন, না গেলে আবার চেষ্টা করুন।";
       default:
         return `Facebook পোস্টটি গ্রহণ করেনি: ${err.message}`;
     }
   }
+  if (err instanceof MediaError) return "পোস্টের ছবিটি প্রস্তুত করা যায়নি।";
   return "অজানা একটি সমস্যার কারণে পোস্টটি পাবলিশ করা যায়নি।";
 }
 
@@ -86,7 +94,9 @@ async function publishOne(post: ClaimedPost, deps: PublisherDeps): Promise<Publi
     const token = deps.decrypt(account.encrypted_page_token);
     const image = (post.media ?? []).find((m) => m.type === "image");
     if (image) {
-      const url = await deps.signMediaUrl(image.path);
+      const url = await deps.signMediaUrl(image.path).catch((e: unknown) => {
+        throw new MediaError(e instanceof Error ? e.message : String(e));
+      });
       const res = await deps.graph.publishPhoto(account.page_id, token, url, post.caption);
       fbPostId = res.post_id ?? res.id;
     } else {
@@ -99,7 +109,7 @@ async function publishOne(post: ClaimedPost, deps: PublisherDeps): Promise<Publi
       await deps.markTokenExpired(account.id);
       await deps.audit({ workspaceId: post.workspace_id, action: "page.token_expired", targetId: account.id });
     }
-    const retryable = err instanceof GraphError ? err.retryable : false;
+    const retryable = err instanceof GraphError ? err.retryable : err instanceof MediaError;
     if (retryable && post.attempts < MAX_ATTEMPTS) {
       const nextAttemptAt = new Date(deps.now().getTime() + retryDelayMs(post.attempts));
       await deps.markRetry(post.id, { nextAttemptAt, lastError });
@@ -134,10 +144,14 @@ async function publishOne(post: ClaimedPost, deps: PublisherDeps): Promise<Publi
 
 export async function runPublisher(deps: PublisherDeps, opts: { limit?: number } = {}) {
   const released = await deps.releaseStuck();
-  const posts = await deps.claim(opts.limit ?? 10);
+  const limit = opts.limit ?? 10;
+  const startedAt = deps.now().getTime();
   const outcomes: PublishOutcome[] = [];
-  // Sequential on purpose: keeps us well inside Graph API rate limits.
-  for (const post of posts) {
+  // One at a time: keeps us well inside Graph API rate limits, and a run that
+  // is cut short never leaves claimed posts it did not get to.
+  while (outcomes.length < limit && deps.now().getTime() - startedAt < RUN_BUDGET_MS) {
+    const [post] = await deps.claim(1);
+    if (!post) break;
     try {
       outcomes.push(await publishOne(post, deps));
     } catch (err) {
@@ -145,5 +159,5 @@ export async function runPublisher(deps: PublisherDeps, opts: { limit?: number }
       outcomes.push({ id: post.id, result: "failed", error: err instanceof Error ? err.message : String(err) });
     }
   }
-  return { released, claimed: posts.length, outcomes };
+  return { released, claimed: outcomes.length, outcomes };
 }

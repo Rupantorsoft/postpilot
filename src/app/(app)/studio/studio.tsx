@@ -381,7 +381,9 @@ function Canvas(props: {
 
   const save = async (d: Draft) => {
     patch(d.key, { saving: true, error: undefined });
-    const res = await saveStudioDraftAction({ caption: d.caption, socialAccountId: d.pageId || undefined, scheduledLocal: d.time || undefined });
+    const res = await saveStudioDraftAction({ caption: d.caption, socialAccountId: d.pageId || undefined, scheduledLocal: d.time || undefined }).catch(
+      () => ({ ok: false as const, message: "সংযোগে সমস্যা হয়েছে। আবার সেভ করুন।" }),
+    );
     patch(d.key, res.ok ? { saving: false, savedId: res.id } : { saving: false, error: res.message });
   };
   const saveAll = async () => {
