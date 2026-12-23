@@ -94,7 +94,7 @@ async function removeWorkspaceFiles(workspaceId: string) {
 
 /**
  * Settings → Account → Delete account (promised on rupantorsoft.com/data-deletion).
- * Deletes storage files, then the auth user; every table cascades from auth.users.
+ * Deletes the auth user (every table cascades from auth.users), then the storage files.
  */
 export async function deleteAccountAction(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
   const user = await requireUser();
@@ -105,14 +105,14 @@ export async function deleteAccountAction(_prev: SettingsState, formData: FormDa
 
   const admin = getAdminSupabase();
   const { data: owned } = await admin.from("workspaces").select("id").eq("owner_id", user.id);
-  for (const ws of owned ?? []) await removeWorkspaceFiles(ws.id);
-  await removeAvatarFiles(user.id);
-
-  // Kept without personal data, so we can prove the request was honoured.
-  await admin.from("audit_log").insert({ workspace_id: null, actor_id: null, action: "account.delete", details: { workspaces: owned?.length ?? 0 } });
-
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return { ok: false, message: "অ্যাকাউন্ট মুছে ফেলা যায়নি। আবার চেষ্টা করুন বা hello@rupantorsoft.com-এ জানান।" };
+
+  // Files go only once the account is really gone, so a failed deletion loses nothing.
+  for (const ws of owned ?? []) await removeWorkspaceFiles(ws.id);
+  await removeAvatarFiles(user.id);
+  // Kept without personal data, so we can prove the request was honoured.
+  await admin.from("audit_log").insert({ workspace_id: null, actor_id: null, action: "account.delete", details: { workspaces: owned?.length ?? 0 } });
 
   const supabase = await getServerSupabase();
   await supabase.auth.signOut({ scope: "local" });

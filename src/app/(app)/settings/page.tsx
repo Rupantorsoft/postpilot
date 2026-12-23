@@ -64,6 +64,9 @@ export default async function SettingsPage() {
           অ্যাকাউন্ট মুছে ফেললে আপনার প্রোফাইল, ওয়ার্কস্পেস, কানেক্ট করা Facebook পেজের টোকেন, সব পোস্ট ও ছবি স্থায়ীভাবে মুছে যাবে। এটি আর ফেরানো যাবে না। Facebook-এ আগে
           পাবলিশ হওয়া পোস্ট পেজে থেকে যাবে।
         </p>
+        <p className="notice-error mb-4">
+          এটি আপনার পুরো Rupantorsoft অ্যাকাউন্ট। মুছে ফেললে একই লগইনের ReachFlow (ওয়ালেট ব্যালেন্স ও অর্ডারসহ) এবং BazarOS-এ ঢোকার সুযোগও হারাবেন।
+        </p>
         <DeleteAccountForm email={user.email} />
       </section>
     </div>

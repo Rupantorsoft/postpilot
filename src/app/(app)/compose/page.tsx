@@ -35,13 +35,17 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
     }
   }
   const now = new Date();
-  const pages = (await pagesPromise).filter((p) => p.token_status === "active");
+  const allPages = await pagesPromise;
+  const hasActivePage = allPages.some((p) => p.token_status === "active");
+  // Keep the post's own page in the list even when it must be reconnected. Without it the
+  // select would silently fall back to another page.
+  const pages = allPages.filter((p) => p.token_status === "active" || p.id === post?.social_account_id);
   const locked = post && (post.status === "publishing" || post.status === "published");
 
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={post ? "পোস্ট এডিট করুন" : "নতুন পোস্ট"} description="ক্যাপশন লিখুন, ছবি দিন, আর সময় ঠিক করে দিন — বাকিটা Post Pilot সামলাবে।" />
-      {pages.length === 0 && (
+      {!hasActivePage && (
         <div className="notice-info mb-6 flex flex-wrap items-center justify-between gap-3">
           <span>শিডিউল করতে আগে একটি Facebook পেজ কানেক্ট করুন। ততক্ষণ ড্রাফট সেভ করে রাখতে পারেন।</span>
           <Link href="/pages" className="btn-primary btn-sm">
@@ -56,7 +60,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
           workspaceId={workspace.id}
           minLocal={dateToDhakaLocal(now)}
           defaultWhen={dateToDhakaLocal(new Date(Math.ceil((now.getTime() + 60 * 60_000) / (15 * 60_000)) * 15 * 60_000))}
-          pages={pages.map((p) => ({ id: p.id, name: p.page_name }))}
+          pages={pages.map((p) => ({ id: p.id, name: p.page_name, active: p.token_status === "active" }))}
           initial={
             post
               ? {

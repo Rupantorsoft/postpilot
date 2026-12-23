@@ -57,10 +57,15 @@ test("login → onboarding → connect Page → compose → schedule → cron pu
   // Compose and schedule for "now"
   const caption = `ঈদ অফার! সব পণ্যে ২০% ছাড় — ${Date.now()}`;
   await page.goto("compose");
-  await page.getByLabel("ক্যাপশন").fill(caption);
   await page.getByLabel(/প্রথম কমেন্ট দিন/).check();
   await page.getByLabel("প্রথম কমেন্ট", { exact: true }).fill("অর্ডার করতে ইনবক্স করুন");
   await page.getByLabel(/এখনই পাবলিশ করুন/).check();
+  // A validation error must not undo what was already chosen.
+  await page.getByRole("button", { name: "এখনই পাবলিশ করুন" }).click();
+  await expect(page.getByText("ক্যাপশন লিখুন অথবা একটি ছবি যোগ করুন।")).toBeVisible();
+  await expect(page.getByLabel(/এখনই পাবলিশ করুন/)).toBeChecked();
+  await expect(page.getByLabel(/প্রথম কমেন্ট দিন/)).toBeChecked();
+  await page.getByLabel("ক্যাপশন").fill(caption);
   await page.getByRole("button", { name: "এখনই পাবলিশ করুন" }).click();
 
   await expect(page).toHaveURL(/\/calendar\?view=list&saved=scheduled/);

@@ -22,6 +22,13 @@ export async function proxy(request: NextRequest) {
     },
   });
 
+  // A session refreshed during this request must reach the browser on redirects too,
+  // or it keeps a refresh token that has already been used.
+  const withSession = (res: NextResponse) => {
+    for (const cookie of response.cookies.getAll()) res.cookies.set(cookie);
+    return res;
+  };
+
   const { pathname } = request.nextUrl;
 
   // Cron and Meta webhooks authenticate themselves; don't touch auth there.
@@ -38,20 +45,20 @@ export async function proxy(request: NextRequest) {
     }
     const next = pathname !== "/" ? pathname + request.nextUrl.search : undefined;
     if (!isInAppLogin(publicEnv.loginUrl)) {
-      return NextResponse.redirect(buildExternalLoginUrl(publicEnv.loginUrl, { next }));
+      return withSession(NextResponse.redirect(buildExternalLoginUrl(publicEnv.loginUrl, { next })));
     }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
     if (next) url.searchParams.set("next", next);
-    return NextResponse.redirect(url);
+    return withSession(NextResponse.redirect(url));
   }
 
   if (signedIn && pathname === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";
-    return NextResponse.redirect(url);
+    return withSession(NextResponse.redirect(url));
   }
 
   return response;

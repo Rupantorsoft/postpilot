@@ -1,4 +1,4 @@
-import { ApiError, GoogleGenAI, ThinkingLevel, type Content, type FunctionCall, type FunctionDeclaration, type Part } from "@google/genai";
+import { ApiError, FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, type Content, type FunctionCall, type FunctionDeclaration, type GenerateContentConfig, type Part } from "@google/genai";
 import { z } from "zod";
 import { STUDIO_MODEL, emptyUsage, geminiApiKey, getTokenBudget, recordAiUsage, type TokenUsage } from "@/lib/ai";
 import { listPages } from "@/lib/data/pages";
@@ -15,6 +15,9 @@ const bodySchema = z.object({
   // Earlier turns exactly as this route returned them (thought signatures included, never edited).
   history: z.array(z.object({ role: z.enum(["user", "model"]), parts: z.array(z.unknown()) })).max(STUDIO_LIMITS.historyItems),
 });
+
+/** Rounds per message: each can add up to 10 posts, and the last one may only answer in text. */
+const MAX_ROUNDS = 5;
 
 const ADD_DRAFTS: FunctionDeclaration = {
   name: "add_post_drafts",
@@ -55,6 +58,7 @@ How to work:
 - Write the way successful Bangladeshi Facebook sellers write: clear offer, price in ৳ if given, a simple call to action (inbox/comment/call), tasteful emojis, a few relevant hashtags. No exaggerated or false claims.
 - Do not invent prices, phone numbers, addresses or discounts. If something important is missing, write the post with a clear placeholder like [দাম] or ask one short question.
 - Facebook shows plain text: never use Markdown (no **bold**, no # headings, no bullet syntax). Use emojis and line breaks for structure.
+- One add_post_drafts call holds at most 10 posts. For more, call it again until every post is on the canvas.
 - When the user asks for posts over several days ("next 7 days", "3-day offer"), write one different post per day unless they say otherwise.
 - Give scheduled posts a time in the future on a sensible local posting hour (for example 13:00 or 20:30), starting from tomorrow unless asked otherwise.
 - Posts are saved as drafts for the user to review; nothing is published without them.`;
@@ -87,44 +91,49 @@ export async function POST(request: Request) {
   const pages = await listPages(workspace.id);
   const ai = new GoogleGenAI({ apiKey });
   // The chat helper keeps model turns (and their thought signatures) exactly as received.
-  const chat = ai.chats.create({
-    model: STUDIO_MODEL,
-    history: parsed.data.history as Content[],
-    config: {
-      systemInstruction: systemPrompt(workspace.name, pages.map((p) => p.page_name), new Date()),
-      tools: [{ functionDeclarations: [ADD_DRAFTS] }],
-      thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-      abortSignal: request.signal,
-    },
-  });
+  const config: GenerateContentConfig = {
+    systemInstruction: systemPrompt(workspace.name, pages.map((p) => p.page_name), new Date()),
+    tools: [{ functionDeclarations: [ADD_DRAFTS] }],
+    thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+    abortSignal: request.signal,
+  };
+  const chat = ai.chats.create({ model: STUDIO_MODEL, history: parsed.data.history as Content[], config });
 
   const usage: TokenUsage = emptyUsage();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (e: StudioEvent) => controller.enqueue(line(e));
+      const send = (e: StudioEvent) => {
+        try {
+          controller.enqueue(line(e));
+        } catch {} // the user pressed stop or left; the reply is still metered below
+      };
       try {
         let message: string | Part[] = parsed.data.text;
-        // At most two rounds: write + place drafts, then a short confirmation.
-        for (let round = 0; round < 2; round++) {
-          const res = await chat.sendMessageStream({ message });
+        for (let round = 0; round < MAX_ROUNDS; round++) {
+          // The last round can't call the function: a call left without a response makes Gemini reject the next message.
+          const last = round === MAX_ROUNDS - 1 || (round > 0 && usage.total >= budget.remaining);
+          const res = await chat.sendMessageStream({
+            message,
+            config: last ? { ...config, toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.NONE } } } : config,
+          });
           const calls: FunctionCall[] = [];
-          let last: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number; totalTokenCount?: number } | undefined;
+          // Usage is cumulative within one response. Counted per chunk, so a stopped or failed reply is still metered.
+          const before = { ...usage };
           let blocked = false;
           for await (const chunk of res) {
             for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
               if (part.text && !part.thought) send({ type: "text", text: part.text });
             }
             calls.push(...(chunk.functionCalls ?? []));
-            if (chunk.usageMetadata) last = chunk.usageMetadata;
+            const u = chunk.usageMetadata;
+            if (u) {
+              usage.input = before.input + (u.promptTokenCount ?? 0);
+              usage.output = before.output + (u.candidatesTokenCount ?? 0);
+              usage.thinking = before.thinking + (u.thoughtsTokenCount ?? 0);
+              usage.total = before.total + (u.totalTokenCount ?? 0);
+            }
             const reason = chunk.candidates?.[0]?.finishReason;
             if (chunk.promptFeedback?.blockReason || reason === "SAFETY" || reason === "PROHIBITED_CONTENT" || reason === "BLOCKLIST") blocked = true;
-          }
-          // Usage is cumulative within one response; keep the last value per round.
-          if (last) {
-            usage.input += last.promptTokenCount ?? 0;
-            usage.output += last.candidatesTokenCount ?? 0;
-            usage.thinking += last.thoughtsTokenCount ?? 0;
-            usage.total += last.totalTokenCount ?? 0;
           }
           if (blocked) {
             send({ type: "error", message: "এই অনুরোধে সাহায্য করা যাচ্ছে না। অন্যভাবে লিখে দেখুন।" });
@@ -144,24 +153,21 @@ export async function POST(request: Request) {
         }
         send({ type: "done", history: chat.getHistory() });
       } catch (err) {
-        if (request.signal.aborted) {
-          await recordAiUsage({ workspaceId: workspace.id, userId, model: STUDIO_MODEL, usage });
-          controller.close();
-          return;
-        }
         let message = "AI এখন উত্তর দিতে পারছে না। একটু পরে আবার চেষ্টা করুন।";
         if (err instanceof ApiError) {
           if (err.status === 401 || err.status === 403 || (err.status === 400 && /api key/i.test(err.message))) message = "AI কনফিগারেশনে সমস্যা আছে (API key)। অ্যাডমিনকে জানান।";
           else if (err.status === 429) message = "এই মুহূর্তে অনেক অনুরোধ আসছে। কয়েক সেকেন্ড পরে আবার পাঠান।";
           else if (err.status === 400) message = "চ্যাটটি চালানো যাচ্ছে না। “নতুন চ্যাট” শুরু করুন।";
         }
-        console.error("studio chat failed", err instanceof ApiError ? `${err.status} ${err.message}` : err);
+        if (!request.signal.aborted) console.error("studio chat failed", err instanceof ApiError ? `${err.status} ${err.message}` : err);
         send({ type: "error", message });
       }
       await recordAiUsage({ workspaceId: workspace.id, userId, model: STUDIO_MODEL, usage });
       const used = budget.used + usage.total;
       send({ type: "usage", used, limit: budget.limit, remaining: Math.max(0, budget.limit - used) });
-      controller.close();
+      try {
+        controller.close();
+      } catch {} // already cancelled by the reader
     },
   });
 

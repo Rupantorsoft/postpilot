@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- previews are blob: / signed URLs */
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
 import { savePostAction, type ComposerState } from "./actions";
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES, MEDIA_BUCKET } from "@/lib/media";
 import { CAPTION_MAX, COMMENT_MAX } from "@/lib/posts";
@@ -28,7 +28,7 @@ export function Composer({
   minLocal,
 }: {
   workspaceId: string;
-  pages: Array<{ id: string; name: string }>;
+  pages: Array<{ id: string; name: string; active: boolean }>;
   initial: Initial | null;
   defaultWhen: string;
   minLocal: string;
@@ -73,10 +73,18 @@ export function Composer({
     setUpload({ status: "idle" });
   }
 
+  // Submitted by hand because React resets a form after its `action` runs: after a validation error the
+  // page select and checkboxes would jump back to their first values while the screen state stayed.
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+    startTransition(() => action(data));
+  }
+
   const captionCount = toBengaliDigits(caption.length);
 
   return (
-    <form action={action} className="space-y-6" noValidate>
+    <form onSubmit={onSubmit} className="space-y-6" noValidate>
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="mediaPath" value={media.path} />
       <input type="hidden" name="mediaMime" value={media.mime} />
@@ -103,7 +111,7 @@ export function Composer({
             {pages.length === 0 && <option value="">কোনো পেজ কানেক্ট করা নেই</option>}
             {pages.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}
+                {p.active ? p.name : `${p.name} (আবার কানেক্ট করতে হবে)`}
               </option>
             ))}
           </select>
@@ -225,7 +233,7 @@ export function Composer({
         <button type="submit" name="intent" value="draft" className="btn-ghost" disabled={pending || upload.status === "uploading"}>
           ড্রাফট সেভ করুন
         </button>
-        <button type="submit" name="intent" value="schedule" className="btn-primary" disabled={pending || upload.status === "uploading" || pages.length === 0}>
+        <button type="submit" name="intent" value="schedule" className="btn-primary" disabled={pending || upload.status === "uploading" || !pages.some((p) => p.active)}>
           {pending ? "সেভ হচ্ছে…" : publishNow ? "এখনই পাবলিশ করুন" : "শিডিউল করুন"}
         </button>
       </div>

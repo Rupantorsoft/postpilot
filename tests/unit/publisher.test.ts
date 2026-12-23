@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { GraphError, classifyGraphError } from "@/lib/meta/graph";
-import { MAX_ATTEMPTS, retryDelayMs, runPublisher, type ClaimedPost, type PublisherDeps } from "@/lib/publisher/core";
+import { GraphError, classifyGraphError, createGraphClient } from "@/lib/meta/graph";
+import { MAX_ATTEMPTS, RUN_BUDGET_MS, retryDelayMs, runPublisher, type ClaimedPost, type PublisherDeps } from "@/lib/publisher/core";
 
 const NOW = new Date("2026-12-01T08:00:00Z");
 
@@ -11,7 +11,7 @@ function post(overrides: Partial<ClaimedPost> = {}): ClaimedPost {
 function makeDeps(posts: ClaimedPost[], overrides: Partial<PublisherDeps> = {}) {
   const calls = { published: [] as unknown[], retry: [] as unknown[], failed: [] as unknown[], expired: [] as string[], audits: [] as unknown[] };
   const deps: PublisherDeps = {
-    claim: vi.fn(async () => posts),
+    claim: vi.fn(async (n: number) => posts.splice(0, n)),
     releaseStuck: vi.fn(async () => 0),
     getAccount: vi.fn(async (id: string) => ({ id, page_id: "page-1", encrypted_page_token: "enc", token_status: "active" as const })),
     decrypt: vi.fn(() => "PAGE_TOKEN"),
@@ -125,6 +125,40 @@ describe("runPublisher", () => {
     expect((calls.failed[0] as { lastError: string }).lastError).toBe("Facebook পোস্টটি গ্রহণ করেনি: (#100) Invalid parameter");
   });
 
+  it("never retries when Facebook may already have the post", async () => {
+    const { deps, calls } = makeDeps([post()]);
+    deps.graph.publishText = vi.fn(async () => {
+      throw new GraphError("The operation was aborted due to timeout", "unknown_outcome", null, null, 0);
+    });
+    await runPublisher(deps);
+    expect(calls.retry).toHaveLength(0);
+    expect((calls.failed[0] as { lastError: string }).lastError).toContain("পেজটি দেখে নিন");
+  });
+
+  it("retries when the image can't be read from storage", async () => {
+    const { deps, calls } = makeDeps([post({ media: [{ path: "w1/x.jpg", type: "image" }] })], {
+      signMediaUrl: vi.fn(async () => {
+        throw new Error("storage unavailable");
+      }),
+    });
+    await runPublisher(deps);
+    expect(deps.graph.publishPhoto).not.toHaveBeenCalled();
+    expect(calls.retry).toHaveLength(1);
+  });
+
+  it("claims one post at a time and leaves the rest unclaimed when time runs out", async () => {
+    const queue = ["a", "b", "c"].map((id) => post({ id }));
+    let t = NOW.getTime();
+    const { deps } = makeDeps(queue, { now: () => new Date(t) });
+    deps.graph.publishText = vi.fn(async () => {
+      t += RUN_BUDGET_MS / 2;
+      return { id: "x" };
+    });
+    const res = await runPublisher(deps);
+    expect(res.outcomes.map((o) => o.id)).toEqual(["a", "b"]);
+    expect(queue.map((p) => p.id)).toEqual(["c"]);
+  });
+
   it("releases stuck posts before claiming", async () => {
     const order: string[] = [];
     const { deps } = makeDeps([], {
@@ -148,5 +182,41 @@ describe("classifyGraphError", () => {
     [400, { error: { code: 100 } }, "invalid_request"],
   ])("%i %j → %s", (status, body, kind) => {
     expect(classifyGraphError(status, body).kind).toBe(kind);
+  });
+});
+
+describe("createGraphClient", () => {
+  const client = (fetchImpl: typeof fetch) => createGraphClient({ baseUrl: "https://graph.test", version: "v23.0", appId: "1", appSecret: "s", fetchImpl });
+  const failing = (error: Error) => client(vi.fn(async () => Promise.reject(error)) as unknown as typeof fetch);
+
+  it("treats a write that got no answer as unknown, and a read as retryable", async () => {
+    const timeout = new DOMException("timed out", "TimeoutError");
+    await expect(failing(timeout).publishText("p", "t", "hi")).rejects.toMatchObject({ kind: "unknown_outcome", retryable: false });
+    await expect(failing(timeout).me("t")).rejects.toMatchObject({ kind: "transient" });
+  });
+
+  it("retries a write that never left", async () => {
+    const refused = new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } });
+    await expect(failing(refused).publishText("p", "t", "hi")).rejects.toMatchObject({ kind: "transient" });
+  });
+
+  it("lists personal and business Pages together, once each", async () => {
+    const page = (id: string) => ({ id, name: id, access_token: `t-${id}` });
+    const graph = client(
+      vi.fn(async (url: URL) => {
+        const body = url.pathname.endsWith("/me/accounts") ? { data: [page("a")] } : { data: [{ id: "biz", owned_pages: { data: [page("a"), page("b")] } }] };
+        return Response.json(body);
+      }) as unknown as typeof fetch,
+    );
+    expect((await graph.listPages("t")).map((p) => p.id)).toEqual(["a", "b"]);
+  });
+
+  it("still lists personal Pages when the business lookup fails", async () => {
+    const graph = client(
+      vi.fn(async (url: URL) =>
+        url.pathname.endsWith("/me/accounts") ? Response.json({ data: [{ id: "a", name: "a", access_token: "t" }] }) : Response.json({ error: { code: 200 } }, { status: 403 }),
+      ) as unknown as typeof fetch,
+    );
+    expect((await graph.listPages("t")).map((p) => p.id)).toEqual(["a"]);
   });
 });
