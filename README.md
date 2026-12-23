@@ -35,7 +35,8 @@ npm run dev                   # http://localhost:3000/postpilot
 | `CRON_SECRET` | Optional. Long random string (`openssl rand -hex 32`) accepted by `/api/cron/publish` as `Authorization: Bearer …` (local runs, e2e, or Vercel Cron on Pro). Production on Hobby uses the database key instead; see "Publisher schedule". |
 | `GEMINI_API_KEY` | Optional. A Google AI Studio API key; turns on the AI Studio chat (`gemini-3.5-flash-lite`). `Google_AI_Studio_API_KEY` also works. Without it, the studio says AI is coming soon and the canvas still works. Mark it **Sensitive**. |
 | `AI_MONTHLY_TOKEN_LIMIT` | Optional. AI tokens each user may spend per month in the AI Studio chat. Default `100000`. Set `profiles.ai_monthly_token_limit` to give one user a different allowance. |
-| `NEXT_PUBLIC_LOGIN_URL` | Where people log in. Default `https://rupantorsoft.com/saas/postpilot/login/` (the page lives in the marketing-site repo). Set it to `/login` locally and in e2e to keep the in-app login form, because the marketing page always hands the session to the production callback. |
+| `NEXT_PUBLIC_SHARED_SESSION` | Empty = the shared Rupantorsoft login at `/auth`. `off` = Post Pilot's own login on `NEXT_PUBLIC_LOGIN_URL`. When `NEXT_PUBLIC_APP_URL` is on localhost, empty also means the own login and `on` uses the shared one. Redeploy after changing it. |
+| `NEXT_PUBLIC_LOGIN_URL` | The login page while the shared login is off. Default `https://rupantorsoft.com/saas/postpilot/login/`. `/login` uses the in-app form, as in local development and e2e. |
 | `NEXT_PUBLIC_APP_URL` | `https://rupantorsoft.com/postpilot` in production, `http://localhost:3000/postpilot` locally. Used to build the Facebook OAuth redirect URI. |
 | `META_GRAPH_BASE_URL` / `META_OAUTH_DIALOG_BASE_URL` | Optional. Only set by the e2e tests, to point at the mock Graph server. |
 
@@ -117,15 +118,16 @@ Before you push, check for other triggers on `auth.users`: run `select tgname fr
 
 ---
 
-## Login page on rupantorsoft.com
+## Login
 
-People log in at **https://rupantorsoft.com/saas/postpilot/login/**, a static page in the marketing-site repo (`saas/postpilot/login/index.html` + `assets/js/login.js`), styled like the signup page.
+People log in at **https://rupantorsoft.com/auth/login**, the shared login of all Rupantorsoft products (`console/` in the website repository). It keeps one HttpOnly cookie, `rs-session`, for the whole site.
 
-1. It signs in with supabase-js (implicit flow, nothing stored on rupantorsoft.com).
-2. It opens `https://rupantorsoft.com/postpilot/auth/callback#access_token=…&refresh_token=…`, the same hand-off the signup page and email links already use. The app stores the session in its cookies and strips the fragment.
-3. Facebook login uses `redirectTo` = the app callback.
+1. `src/proxy.ts` checks and renews that cookie, and sends signed-out visitors to `/auth/login?next=/postpilot/…`. Settings: `src/lib/supabase/session-cookie.ts`.
+2. Page scripts can't read the cookie. `getBrowserSupabase()` asks `/auth/token` for a short-lived access token, and has no `auth`.
+3. Logging out posts to `/auth/logout`, which ends the login for every product in this browser. `/auth/reset` leads to `/auth/forgot`.
+4. When Post Pilot is off for an organization in the website's `/admin/entitlements`, its people see `/suspended?reason=off`. The check is `public.app_closed()`, from the website repository's database files.
 
-In the app, `/login` and every signed-out redirect go to that page. They keep only `email`, `registered`, `reset`, `deleted` and a same-origin `next`. Password reset stays in the app (`/auth/reset`), and the page links to it.
+**Going back:** set `NEXT_PUBLIC_SHARED_SESSION=off` in Vercel and redeploy. Post Pilot then uses its own session (`sb-…-auth-token`) and the login page in `NEXT_PUBLIC_LOGIN_URL`. The website's page, `/saas/postpilot/login/`, hands the session over at `/auth/callback#access_token=…`. It also has a switch, in the website's `assets/js/postpilot-login.js`.
 
 ## Supabase dashboard checklist
 
@@ -171,7 +173,7 @@ App: Post Pilot (Business type). Product: **Facebook Login for Business**, or Fa
 
 ### Screencast script (connect → compose → publish), about 3 minutes, English captions
 
-1. Open https://rupantorsoft.com/saas/postpilot/login/ and log in with the test user (provide credentials in the review notes).
+1. Open https://rupantorsoft.com/postpilot and log in with the test user (provide credentials in the review notes).
 2. Onboarding greets the user by name. Click **"চলুন শুরু করি"**, then **"Facebook পেজ কানেক্ট করুন"**. Caption: *"User starts Facebook Login."*
 3. Show the Facebook Login dialog listing the four permissions, then continue. Caption: *"We request pages_show_list, pages_read_engagement, pages_manage_posts, business_management."*
 4. Back in Post Pilot, the Page picker lists the user's Pages (`pages_show_list`). Tick the test Page and click **"বেছে নেওয়া পেজ কানেক্ট করুন"**.

@@ -5,6 +5,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { publicEnv } from "@/lib/env";
+import { sessionCookieOptions } from "./session-cookie";
 
 /**
  * Request-scoped Supabase client acting as the signed-in user (RLS applies).
@@ -14,6 +15,7 @@ import { publicEnv } from "@/lib/env";
 export const getServerSupabase = cache(async (): Promise<SupabaseClient> => {
   const cookieStore = await cookies();
   return createServerClient(publicEnv.supabaseUrl, publicEnv.supabasePublishableKey, {
+    cookieOptions: sessionCookieOptions,
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {

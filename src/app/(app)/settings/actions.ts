@@ -123,5 +123,5 @@ export async function deleteAccountAction(_prev: SettingsState, formData: FormDa
 
   const supabase = await getServerSupabase();
   await supabase.auth.signOut({ scope: "local" });
-  redirect(keepLogin ? "/account-deleted" : "/login?deleted=1");
+  redirect(keepLogin ? "/account-deleted?login=kept" : "/account-deleted");
 }

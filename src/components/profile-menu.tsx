@@ -6,7 +6,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { ThemeSegment } from "@/components/theme-toggle";
 import { UserAvatar } from "@/components/user-avatar";
 import type { ThemePref } from "@/lib/theme";
-import { withBase } from "@/lib/base-path";
+import { SIGN_OUT_PATH } from "@/lib/supabase/session-cookie";
 
 type Props = {
   name: string;
@@ -113,7 +113,7 @@ export function ProfileMenu({ name, email, initials, avatarUrl, isAdmin, theme }
           <ThemeSegment initial={theme} />
         </div>
         <div className="my-1 h-px bg-fg/[0.06]" />
-        <form action={withBase("/auth/signout")} method="post">
+        <form action={SIGN_OUT_PATH} method="post">
           <button
             type="submit"
             role="menuitem"

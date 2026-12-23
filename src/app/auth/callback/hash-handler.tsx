@@ -7,6 +7,7 @@ import { withBase } from "@/lib/base-path";
 import { translateAuthError } from "@/lib/auth/errors";
 import { parseAuthHash } from "@/lib/auth/hash";
 import { getBrowserSupabase } from "@/lib/supabase/client";
+import { SHARED_SESSION } from "@/lib/supabase/session-cookie";
 
 export function HashHandler({ next }: { next: string }) {
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +24,11 @@ export function HashHandler({ next }: { next: string }) {
     (async () => {
       if (parsed.kind === "error") {
         setError(translateAuthError({ code: parsed.errorCode ?? parsed.error, description: parsed.description }));
+        return;
+      }
+      if (SHARED_SESSION) {
+        // An old link or page handed over a session of its own. Only the shared login counts.
+        window.location.replace(withBase(`/auth/continue${next ? `?next=${encodeURIComponent(next)}` : ""}`));
         return;
       }
       const supabase = getBrowserSupabase();
