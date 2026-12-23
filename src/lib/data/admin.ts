@@ -40,7 +40,8 @@ export type AdminAccount = {
 export const ACCOUNTS_PER_PAGE = 25;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-const isSuspended = (u: User) => Boolean(u.banned_until && Date.parse(u.banned_until) > Date.now());
+/** Before postpilot_suspensions existed, suspending banned the shared login. Those bans still count until restored. */
+const isBanned = (u: User) => Boolean(u.banned_until && Date.parse(u.banned_until) > Date.now());
 const metaName = (u: User) => (u.user_metadata?.full_name || u.user_metadata?.name || u.email?.split("@")[0] || "—") as string;
 
 /** Supabase Auth has no search, so the users are read in full and filtered here. Fine for thousands of accounts. */
@@ -61,16 +62,24 @@ async function ownersWithBrokenPages(): Promise<Set<string>> {
   return new Set(((data ?? []) as unknown as Array<{ workspaces: { owner_id: string } }>).map((r) => r.workspaces.owner_id));
 }
 
+async function suspendedIds(): Promise<Set<string>> {
+  const { data, error } = await getAdminSupabase().from("postpilot_suspensions").select("user_id");
+  if (error) throw new Error(error.message);
+  return new Set(data.map((r) => r.user_id as string));
+}
+
 export async function listAccounts({ q, filter, page }: { q: string; filter: AccountFilter; page: number }) {
   const db = getAdminSupabase();
   const since = monthStartDhaka().toISOString();
-  const [users, broken, overview] = await Promise.all([
+  const [users, broken, suspended, overview] = await Promise.all([
     allUsers(),
     ownersWithBrokenPages(),
+    suspendedIds(),
     db.rpc("admin_overview", { since }).single<{ pages: number; broken_pages: number; tokens: number }>(),
   ]);
   if (overview.error) throw new Error(overview.error.message);
 
+  const isSuspended = (u: User) => suspended.has(u.id) || isBanned(u);
   const needle = q.trim().toLowerCase();
   const matches = users
     .filter((u) => filter !== "suspended" || isSuspended(u))
@@ -134,10 +143,11 @@ export type AuditRow = { id: number; action: string; actor_id: string | null; de
 /** One account with the workspaces it owns. Null when the user doesn't exist. */
 export async function getAccount(userId: string) {
   const db = getAdminSupabase();
-  const [{ data: auth, error: authError }, profile, workspaces, admin] = await Promise.all([
+  const [{ data: auth, error: authError }, profile, workspaces, suspension, admin] = await Promise.all([
     db.auth.admin.getUserById(userId),
     db.from("profiles").select("full_name, avatar_url, ai_monthly_token_limit").eq("id", userId).maybeSingle(),
     db.from("workspaces").select(`id, name, social_accounts ( workspace_id, ${PAGE_COLUMNS} )`).eq("owner_id", userId).order("created_at"),
+    db.from("postpilot_suspensions").select("user_id").eq("user_id", userId).maybeSingle(),
     isPlatformAdmin(userId),
   ]);
   if (authError) {
@@ -145,7 +155,7 @@ export async function getAccount(userId: string) {
     throw new Error(authError.message);
   }
   const u = auth.user;
-  const failed = profile.error ?? workspaces.error;
+  const failed = profile.error ?? workspaces.error ?? suspension.error;
   if (failed) throw new Error(failed.message);
 
   const owned = (workspaces.data ?? []) as unknown as Array<{ id: string; name: string; social_accounts: AdminPage[] }>;
@@ -160,7 +170,7 @@ export async function getAccount(userId: string) {
     name: profile.data?.full_name || metaName(u),
     avatarUrl: (profile.data?.avatar_url as string | null) || null,
     providers: (u.app_metadata?.providers as string[] | undefined) ?? [],
-    suspended: isSuspended(u),
+    suspended: Boolean(suspension.data) || isBanned(u),
     isAdmin: admin,
     createdAt: u.created_at,
     lastSignInAt: u.last_sign_in_at ?? null,

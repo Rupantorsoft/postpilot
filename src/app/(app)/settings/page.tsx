@@ -65,7 +65,8 @@ export default async function SettingsPage() {
           পাবলিশ হওয়া পোস্ট পেজে থেকে যাবে।
         </p>
         <p className="notice-error mb-4">
-          এটি আপনার পুরো Rupantorsoft অ্যাকাউন্ট। মুছে ফেললে একই লগইনের ReachFlow (ওয়ালেট ব্যালেন্স ও অর্ডারসহ) এবং BazarOS-এ ঢোকার সুযোগও হারাবেন।
+          একই লগইনে ReachFlow বা BazarOS ব্যবহার করলে শুধু Post Pilot-এর তথ্য মুছবে; আপনার লগইন, ReachFlow ওয়ালেট ও BazarOS আগের মতোই থাকবে। সেগুলো ব্যবহার না করলে পুরো
+          Rupantorsoft অ্যাকাউন্টটিই মুছে যাবে।
         </p>
         <DeleteAccountForm email={user.email} />
       </section>

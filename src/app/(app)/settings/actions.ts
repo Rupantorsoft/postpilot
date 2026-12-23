@@ -94,7 +94,11 @@ async function removeWorkspaceFiles(workspaceId: string) {
 
 /**
  * Settings → Account → Delete account (promised on rupantorsoft.com/data-deletion).
- * Deletes the auth user (every table cascades from auth.users), then the storage files.
+ *
+ * The login is shared with ReachFlow, BazarOS and the website. When one of them
+ * still uses it, only Post Pilot's own data goes: deleting the auth user would
+ * also delete a ReachFlow wallet. Otherwise the auth user is deleted and every
+ * table cascades from it. The storage files go last.
  */
 export async function deleteAccountAction(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
   const user = await requireUser();
@@ -105,16 +109,19 @@ export async function deleteAccountAction(_prev: SettingsState, formData: FormDa
 
   const admin = getAdminSupabase();
   const { data: owned } = await admin.from("workspaces").select("id").eq("owner_id", user.id);
-  const { error } = await admin.auth.admin.deleteUser(user.id);
+  const used = await admin.rpc("postpilot_login_used_elsewhere", { p_user: user.id });
+  if (used.error) console.error("Shared login check failed", used.error.message);
+  const keepLogin = used.error ? true : used.data !== false; // When in doubt, never delete the shared login.
+  const { error } = keepLogin ? await admin.rpc("postpilot_delete_data", { p_user: user.id }) : await admin.auth.admin.deleteUser(user.id);
   if (error) return { ok: false, message: "অ্যাকাউন্ট মুছে ফেলা যায়নি। আবার চেষ্টা করুন বা hello@rupantorsoft.com-এ জানান।" };
 
   // Files go only once the account is really gone, so a failed deletion loses nothing.
   for (const ws of owned ?? []) await removeWorkspaceFiles(ws.id);
   await removeAvatarFiles(user.id);
   // Kept without personal data, so we can prove the request was honoured.
-  await admin.from("audit_log").insert({ workspace_id: null, actor_id: null, action: "account.delete", details: { workspaces: owned?.length ?? 0 } });
+  await admin.from("audit_log").insert({ workspace_id: null, actor_id: null, action: "account.delete", details: { workspaces: owned?.length ?? 0, login_kept: keepLogin } });
 
   const supabase = await getServerSupabase();
   await supabase.auth.signOut({ scope: "local" });
-  redirect("/login?deleted=1");
+  redirect(keepLogin ? "/account-deleted" : "/login?deleted=1");
 }
