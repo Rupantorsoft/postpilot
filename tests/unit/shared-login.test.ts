@@ -54,8 +54,19 @@ describe("the shared login", () => {
     expect(await goesTo("/calendar", { NEXT_PUBLIC_SHARED_SESSION: "off" })).toBe("https://rupantorsoft.com/saas/postpilot/login/?next=%2Fcalendar");
     expect(state.cookieName).toBeUndefined();
   });
-  it("stays off with an in-app login page", async () => {
-    expect(await goesTo("/calendar", { NEXT_PUBLIC_LOGIN_URL: "/login" })).toBe("https://postpilot.example/postpilot/login?next=%2Fcalendar");
-    expect(state.cookieName).toBeUndefined();
+  it("goes back to the in-app login page when that is the one set", async () => {
+    const own = { NEXT_PUBLIC_SHARED_SESSION: "off", NEXT_PUBLIC_LOGIN_URL: "/login" };
+    expect(await goesTo("/calendar", own)).toBe("https://postpilot.example/postpilot/login?next=%2Fcalendar");
+  });
+  it("is used in production whatever the old login page is set to", async () => {
+    expect(await goesTo("/calendar", { NEXT_PUBLIC_LOGIN_URL: "/login" })).toBe(loginFor("/postpilot/calendar"));
+    expect(state.cookieName).toBe("rs-session");
+  });
+  it("is off on localhost, unless it is switched on", async () => {
+    const local = { NEXT_PUBLIC_APP_URL: "http://localhost:3000/postpilot", NEXT_PUBLIC_LOGIN_URL: "/login" };
+    expect(await goesTo("/calendar", local)).toBe("https://postpilot.example/postpilot/login?next=%2Fcalendar");
+    expect(await goesTo("/calendar", { ...local, NEXT_PUBLIC_SHARED_SESSION: "on" })).toBe(
+      `http://localhost:3000/auth/login?next=${encodeURIComponent("/postpilot/calendar")}`,
+    );
   });
 });

@@ -35,8 +35,8 @@ npm run dev                   # http://localhost:3000/postpilot
 | `CRON_SECRET` | Optional. Long random string (`openssl rand -hex 32`) accepted by `/api/cron/publish` as `Authorization: Bearer …` (local runs, e2e, or Vercel Cron on Pro). Production on Hobby uses the database key instead; see "Publisher schedule". |
 | `GEMINI_API_KEY` | Optional. A Google AI Studio API key; turns on the AI Studio chat (`gemini-3.5-flash-lite`). `Google_AI_Studio_API_KEY` also works. Without it, the studio says AI is coming soon and the canvas still works. Mark it **Sensitive**. |
 | `AI_MONTHLY_TOKEN_LIMIT` | Optional. AI tokens each user may spend per month in the AI Studio chat. Default `100000`. Set `profiles.ai_monthly_token_limit` to give one user a different allowance. |
-| `NEXT_PUBLIC_SHARED_SESSION` | Empty = the shared Rupantorsoft login at `/auth`. `off` = Post Pilot's own login on `NEXT_PUBLIC_LOGIN_URL`. Redeploy after changing it. |
-| `NEXT_PUBLIC_LOGIN_URL` | The login page while the shared login is off. Default `https://rupantorsoft.com/saas/postpilot/login/`. Set it to `/login` locally and in e2e: that keeps the in-app login form and Post Pilot's own session, because the shared login needs the website's console. |
+| `NEXT_PUBLIC_SHARED_SESSION` | Empty = the shared Rupantorsoft login at `/auth`. `off` = Post Pilot's own login on `NEXT_PUBLIC_LOGIN_URL`. When `NEXT_PUBLIC_APP_URL` is on localhost, empty also means the own login and `on` uses the shared one. Redeploy after changing it. |
+| `NEXT_PUBLIC_LOGIN_URL` | The login page while the shared login is off. Default `https://rupantorsoft.com/saas/postpilot/login/`. `/login` uses the in-app form, as in local development and e2e. |
 | `NEXT_PUBLIC_APP_URL` | `https://rupantorsoft.com/postpilot` in production, `http://localhost:3000/postpilot` locally. Used to build the Facebook OAuth redirect URI. |
 | `META_GRAPH_BASE_URL` / `META_OAUTH_DIALOG_BASE_URL` | Optional. Only set by the e2e tests, to point at the mock Graph server. |
 
@@ -127,7 +127,7 @@ People log in at **https://rupantorsoft.com/auth/login**, the shared login of al
 3. Logging out posts to `/auth/logout`, which ends the login for every product in this browser. `/auth/reset` leads to `/auth/forgot`.
 4. When Post Pilot is off for an organization in the website's `/admin/entitlements`, its people see `/suspended?reason=off`. The check is `public.app_closed()`, from the website repository's database files.
 
-**Going back:** set `NEXT_PUBLIC_SHARED_SESSION=off` in Vercel and redeploy. Post Pilot then uses its own session (`sb-…-auth-token`) and the page `/saas/postpilot/login/`, which hands the session over at `/auth/callback#access_token=…`. That page also has a switch, in the website's `assets/js/postpilot-login.js`.
+**Going back:** set `NEXT_PUBLIC_SHARED_SESSION=off` in Vercel and redeploy. Post Pilot then uses its own session (`sb-…-auth-token`) and the login page in `NEXT_PUBLIC_LOGIN_URL`. The website's page, `/saas/postpilot/login/`, hands the session over at `/auth/callback#access_token=…`. It also has a switch, in the website's `assets/js/postpilot-login.js`.
 
 ## Supabase dashboard checklist
 

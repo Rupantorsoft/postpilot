@@ -1,14 +1,15 @@
 import { publicEnv } from "@/lib/env";
-import { isInAppLogin } from "@/lib/auth/routes";
 import { BASE_PATH, withBase } from "@/lib/base-path";
 
 /**
  * Which login Post Pilot uses. The shared one lives in the website repository (console/, served at /auth): one
  * HttpOnly cookie for the whole of rupantorsoft.com, which page scripts can't read.
- * NEXT_PUBLIC_SHARED_SESSION=off (and a new deployment) goes back to Post Pilot's own session. So does an in-app
- * NEXT_PUBLIC_LOGIN_URL such as "/login": local development and e2e run without the console.
+ * NEXT_PUBLIC_SHARED_SESSION=off (and a new deployment) goes back to Post Pilot's own session on
+ * NEXT_PUBLIC_LOGIN_URL. On localhost that is the default, because local development and e2e run without the console;
+ * "on" uses the shared login there too.
  */
-export const SHARED_SESSION = process.env.NEXT_PUBLIC_SHARED_SESSION !== "off" && !isInAppLogin(publicEnv.loginUrl);
+const setting = process.env.NEXT_PUBLIC_SHARED_SESSION;
+export const SHARED_SESSION = setting ? setting !== "off" : new URL(publicEnv.appUrl).hostname !== "localhost";
 
 /** The same cookie as SESSION_COOKIE in the website's console/src/lib/config.ts. Keep the two in step. */
 const SHARED_COOKIE_OPTIONS = {
