@@ -33,7 +33,7 @@ export async function recordAiUsage(entry: { workspaceId: string; userId: string
 }
 
 /** Default monthly allowance per user; a profile's ai_monthly_token_limit overrides it. */
-export const DEFAULT_MONTHLY_TOKENS = Number(process.env.AI_MONTHLY_TOKEN_LIMIT) || 1_000;
+export const DEFAULT_MONTHLY_TOKENS = Number(process.env.AI_MONTHLY_TOKEN_LIMIT) || 100_000;
 
 /** Start of the current calendar month in Bangladesh time: when allowances last reset. */
 export function monthStartDhaka(now = new Date()): Date {
