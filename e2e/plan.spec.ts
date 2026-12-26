@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { E2E_USER } from "./global-setup";
+import { E2E_BUYER } from "./global-setup";
 
 test.describe.configure({ mode: "serial" });
 
 test.beforeEach(async ({ page }) => {
   await page.goto("login");
-  await page.getByLabel("ইমেইল").fill(E2E_USER.email);
-  await page.getByLabel("পাসওয়ার্ড", { exact: true }).fill(E2E_USER.password);
+  await page.getByLabel("ইমেইল").fill(E2E_BUYER.email);
+  await page.getByLabel("পাসওয়ার্ড", { exact: true }).fill(E2E_BUYER.password);
   await page.getByRole("button", { name: "লগইন করুন" }).click();
   await expect(page).not.toHaveURL(/\/login/);
   await page.goto("plan");
