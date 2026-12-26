@@ -1,5 +1,6 @@
 import "server-only";
 
+import { allowanceWindow, type PaidPeriod } from "@/lib/billing/plans";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { addDaysToKey, dhakaDayKey, dhakaLocalToDate } from "@/lib/time";
 
@@ -46,30 +47,38 @@ export type TokenBudget = {
   limit: number;
   remaining: number;
   requests: number;
-  /** Start of next month in Bangladesh time (ISO). */
+  /** The paid plan that is running, or null on the free allowance. */
+  plan: string | null;
+  /** When the allowance starts over: next month in Bangladesh time, or the end of the paid month (ISO). */
   resetsAt: string;
   /** Tokens per day for the last 14 Dhaka days, oldest first. */
   daily: number[];
 };
 
-/** This user's AI token allowance for the current BST calendar month, across all their workspaces. */
+/** This user's AI token allowance across all their workspaces: per BST calendar month, or per paid month on a plan. */
 export async function getTokenBudget(userId: string, now = new Date()): Promise<TokenBudget> {
   const today = dhakaDayKey(now);
   const [y, m] = today.split("-").map(Number);
   const monthStart = monthStartDhaka(now);
   const next = dhakaLocalToDate(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01T00:00`)!;
   const days = Array.from({ length: 14 }, (_, i) => addDaysToKey(today, i - 13));
-  const since = new Date(Math.min(monthStart.getTime(), dhakaLocalToDate(`${days[0]}T00:00`)!.getTime())).toISOString();
 
   const admin = getAdminSupabase();
-  const [usage, profile] = await Promise.all([
-    admin.from("ai_usage_events").select("created_at, total_tokens").eq("user_id", userId).gte("created_at", since).limit(20000),
+  const [profile, payments] = await Promise.all([
     admin.from("profiles").select("ai_monthly_token_limit").eq("id", userId).maybeSingle(),
+    // Only periods that can still matter: running, or ended this month.
+    admin.from("postpilot_payments").select("plan_id, monthly_tokens, period_start, period_end").eq("user_id", userId).eq("status", "paid").gte("period_end", monthStart.toISOString()),
   ]);
+  // Without its migration there are no plans, and everyone has the free allowance.
+  if (payments.error) console.error("paid plans unavailable", payments.error.message);
   const override = profile.error ? null : (profile.data?.ai_monthly_token_limit as number | null | undefined);
-  const limit = typeof override === "number" ? override : DEFAULT_MONTHLY_TOKENS;
+  const free = typeof override === "number" ? override : DEFAULT_MONTHLY_TOKENS;
+  const window = allowanceWindow((payments.data ?? []) as PaidPeriod[], free, monthStart, next, now);
+  const since = new Date(Math.min(window.since.getTime(), dhakaLocalToDate(`${days[0]}T00:00`)!.getTime())).toISOString();
+  const usage = await admin.from("ai_usage_events").select("created_at, total_tokens").eq("user_id", userId).gte("created_at", since).limit(20000);
+  const { limit } = window;
   const rows = (usage.data ?? []) as Array<{ created_at: string; total_tokens: number }>;
-  const month = rows.filter((r) => Date.parse(r.created_at) >= monthStart.getTime());
+  const month = rows.filter((r) => Date.parse(r.created_at) >= window.since.getTime());
   const used = month.reduce((a, r) => a + r.total_tokens, 0);
   const perDay = new Map(days.map((d) => [d, 0]));
   for (const r of rows) {
@@ -83,7 +92,8 @@ export async function getTokenBudget(userId: string, now = new Date()): Promise<
     limit,
     remaining: Math.max(0, limit - used),
     requests: month.length,
-    resetsAt: next.toISOString(),
+    plan: window.plan,
+    resetsAt: window.resetsAt.toISOString(),
     daily: days.map((d) => perDay.get(d)!),
   };
 }

@@ -1,5 +1,5 @@
 /** Paths that do not require a signed-in user. */
-const PUBLIC_PREFIXES = ["/auth/", "/api/meta/", "/api/cron/"];
+const PUBLIC_PREFIXES = ["/auth/", "/api/meta/", "/api/cron/", "/api/billing/return/", "/api/billing/notify/"];
 const PUBLIC_EXACT = new Set(["/login", "/auth", "/deletion-status", "/account-deleted"]);
 
 export function isPublicPath(pathname: string): boolean {

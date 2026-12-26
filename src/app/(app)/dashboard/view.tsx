@@ -152,7 +152,12 @@ function AiTokensCard({ budget }: { budget: TokenBudget }) {
             </div>
           </dl>
           {empty ? (
-            <p className="notice-error mt-4 text-xs">এই মাসের টোকেন শেষ। {formatReset(budget.resetsAt)} থেকে আবার AI ব্যবহার করতে পারবেন।</p>
+            <p className="notice-error mt-4 text-xs">
+              এই মাসের টোকেন শেষ। {formatReset(budget.resetsAt)} থেকে আবার AI ব্যবহার করতে পারবেন।{" "}
+              <Link href="/plan" className="font-semibold underline">
+                প্ল্যান দেখুন →
+              </Link>
+            </p>
           ) : (
             budget.requests === 0 && (
               <p className="mt-3 text-xs text-fg-4">

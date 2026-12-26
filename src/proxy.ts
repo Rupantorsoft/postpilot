@@ -33,8 +33,8 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Cron and Meta webhooks authenticate themselves; don't touch auth there.
-  if (pathname.startsWith("/api/cron/") || pathname.startsWith("/api/meta/deauthorize") || pathname.startsWith("/api/meta/data-deletion")) {
+  // Cron and Meta webhooks authenticate themselves, and the payment webhook is checked with RupantorPay; don't touch auth there.
+  if (pathname.startsWith("/api/cron/") || pathname.startsWith("/api/billing/notify/") || pathname.startsWith("/api/meta/deauthorize") || pathname.startsWith("/api/meta/data-deletion")) {
     return response;
   }
 

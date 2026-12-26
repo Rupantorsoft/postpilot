@@ -19,6 +19,8 @@ const env = {
   CRON_SECRET: randomBytes(24).toString("hex"),
   NEXT_PUBLIC_APP_URL: "http://localhost:3100/postpilot",
   NEXT_PUBLIC_LOGIN_URL: "/login",
+  RUPANTORPAY_API_KEY: "e2e-rupantorpay-key",
+  RUPANTORPAY_BASE_URL: "http://127.0.0.1:4010/rupantorpay",
 };
 for (const [k, v] of Object.entries(env)) {
   if (!v) throw new Error(`Missing ${k} from supabase status`);

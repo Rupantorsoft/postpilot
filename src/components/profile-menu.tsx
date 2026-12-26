@@ -23,6 +23,7 @@ const ADMIN_LINK: MenuLink = { href: "/admin", label: "অ্যাডমিন 
 
 const LINKS: MenuLink[] = [
   { href: "/settings", label: "প্রোফাইল ও সেটিংস", icon: "settings" },
+  { href: "/plan", label: "প্ল্যান ও পেমেন্ট", icon: "spark" },
   { href: "/workspaces", label: "ওয়ার্কস্পেস", icon: "layers" },
   { href: "/pages", label: "Facebook পেজসমূহ", icon: "facebook" },
   { href: "/calendar?view=list", label: "আমার পোস্ট", icon: "calendar" },
