@@ -90,5 +90,7 @@ begin
   update public.audit_log set actor_id = null where actor_id = p_user;
   update public.postpilot_payments set user_id = null where user_id = p_user;
 end $$;
+revoke all on function public.postpilot_delete_data(uuid) from public, anon, authenticated;
+grant execute on function public.postpilot_delete_data(uuid) to service_role;
 
 notify pgrst, 'reload schema';
