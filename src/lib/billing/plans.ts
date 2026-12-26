@@ -52,9 +52,22 @@ export async function settlePayment(db: SupabaseClient, gateway: Gateway, id: st
   if (!row) return null;
   if (row.status !== "pending" || !transactionId) return row.status;
 
-  const p = await gateway.verify(transactionId);
+  const remember = async (value: string | null) => {
+    const saved = await db.from("postpilot_payments").update({ transaction_id: value }).eq("id", id).eq("status", "pending");
+    if (saved.error) throw new Error(saved.error.message);
+  };
+  let p;
+  try {
+    p = await gateway.verify(transactionId);
+  } catch (err) {
+    // The gateway could not answer. Keep the id, or a payment that was really made could never be checked again.
+    if (!row.transaction_id) await remember(transactionId).catch((e) => console.error("Could not keep the transaction id", id, e));
+    throw err;
+  }
   if (p.product !== "postpilot" || p.paymentId !== id || (p.transactionId !== null && p.transactionId !== transactionId)) {
     console.error("RupantorPay payment does not belong to this checkout", id, p.status);
+    // An id kept while the gateway was down turned out to be another payment's: let go of it.
+    if (row.transaction_id === transactionId && p.paymentId && p.paymentId !== id) await remember(null);
     return "pending";
   }
   if (p.status === "COMPLETED" && p.amount && /^\d+(\.\d+)?$/.test(p.amount) && p.currency) {
@@ -69,9 +82,6 @@ export async function settlePayment(db: SupabaseClient, gateway: Gateway, id: st
     if (done.error) throw new Error(done.error.message);
     return done.data as PaymentStatus;
   }
-  if (row.transaction_id !== transactionId) {
-    const saved = await db.from("postpilot_payments").update({ transaction_id: transactionId }).eq("id", id).eq("status", "pending");
-    if (saved.error) throw new Error(saved.error.message);
-  }
+  if (row.transaction_id !== transactionId) await remember(transactionId);
   return "pending";
 }

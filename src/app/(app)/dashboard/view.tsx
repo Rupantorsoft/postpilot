@@ -84,10 +84,10 @@ function StatCard({
         <span className={`icon-chip ${chip[tone]}`}>
           <Icon name={icon} className="h-5 w-5" />
         </span>
-        <dt className="text-sm text-fg-3">{label}</dt>
+        <p className="text-sm text-fg-3">{label}</p>
       </div>
       <div className="flex items-end justify-between gap-3">
-        <dd className="font-display text-3xl font-bold tracking-tight text-fg">{toBengaliDigits(value)}</dd>
+        <p className="font-display text-3xl font-bold tracking-tight text-fg">{toBengaliDigits(value)}</p>
         <Sparkline values={spark} tone={tone} label={sparkLabel} />
       </div>
       <div className="text-xs text-fg-4">{foot}</div>
@@ -281,7 +281,7 @@ export function DashboardView({
     { label: "অন্যান্য", value: count("approved") + count("publishing") + count("cancelled"), color: SLICE_COLORS.other },
   ];
 
-  const chartLabels = last30.map((d, i) => (i % 7 === 0 || i === 29 ? SHORT_DATE.format(new Date(`${d}T06:00:00Z`)) : ""));
+  const chartLabels = last30.map((d, i) => ((i % 7 === 0 && i < 28) || i === 29 ? SHORT_DATE.format(new Date(`${d}T06:00:00Z`)) : ""));
   const publishedSeries = perDay(last30, published.map((p) => p.published_at));
   const createdSeries = perDay(last30, posts.map((p) => p.created_at));
   const activity = posts.slice(0, 6);
@@ -339,7 +339,7 @@ export function DashboardView({
       )}
       <SetupSteps steps={steps} />
 
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="আসন্ন পোস্ট"
           value={upcoming.length}
@@ -384,9 +384,9 @@ export function DashboardView({
             )
           }
         />
-      </dl>
+      </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <section className="panel p-5 sm:p-6 xl:col-span-2" aria-labelledby="activity-chart">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -439,7 +439,7 @@ export function DashboardView({
         </section>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <section className="panel p-5 sm:p-6 xl:col-span-2" aria-labelledby="upcoming-heading">
           <div className="mb-4 flex items-center justify-between">
             <h2 id="upcoming-heading" className="card-title mb-0">
@@ -501,7 +501,7 @@ export function DashboardView({
           )}
         </section>
 
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {tokenBudget && <AiTokensCard budget={tokenBudget} />}
           <section className="panel p-5 sm:p-6" aria-labelledby="pages-heading">
             <div className="mb-4 flex items-center justify-between">

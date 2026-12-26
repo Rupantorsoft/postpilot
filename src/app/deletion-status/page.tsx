@@ -55,7 +55,7 @@ export default async function DeletionStatusPage({ searchParams }: { searchParam
           )}
           <div className={tone} role="status">
             <p>{copy.bn}</p>
-            <p className="mt-2 opacity-80" lang="en">
+            <p className="mt-2" lang="en">
               {copy.en}
             </p>
           </div>

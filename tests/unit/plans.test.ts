@@ -32,15 +32,30 @@ describe("allowanceWindow", () => {
 
 describe("settlePayment", () => {
   const good = { status: "COMPLETED", transaction_id: "TX11", amount: "299.00", currency: "BDT", metadata: { product: "postpilot", payment_id: "p1" } };
-  const run = async (answer: Record<string, unknown>, status = "pending") => {
+  const run = async (answer: Record<string, unknown> | Error, status = "pending", transaction_id: string | null = null) => {
     const rpc = vi.fn(async () => ({ data: "paid", error: null }));
     const update = vi.fn(() => ({ eq: () => ({ eq: async () => ({ error: null }) }) }));
-    const db = { rpc, from: () => ({ update, select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { status, transaction_id: null }, error: null }) }) }) }) };
-    const verify = vi.fn(async () => parsePayment(answer));
+    const db = { rpc, from: () => ({ update, select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { status, transaction_id }, error: null }) }) }) }) };
+    const verify = vi.fn(async () => {
+      if (answer instanceof Error) throw answer;
+      return parsePayment(answer);
+    });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const result = await settlePayment(db as unknown as SupabaseClient, { verify } as unknown as Gateway, "p1", "TX11");
+    const result = await settlePayment(db as unknown as SupabaseClient, { verify } as unknown as Gateway, "p1", "TX11").catch((e: Error) => e);
     return { result, rpc, update, verify };
   };
+  it("keeps the transaction id when the gateway can't be asked, so it can be checked again", async () => {
+    const { result, rpc, update } = await run(new Error("HTTP 502"));
+    expect(result).toEqual(new Error("HTTP 502"));
+    expect(update).toHaveBeenCalledWith({ transaction_id: "TX11" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("lets go of a kept id that turns out to be another payment's", async () => {
+    const { result, rpc, update } = await run({ ...good, metadata: { product: "postpilot", payment_id: "p2" } }, "pending", "TX11");
+    expect(result).toBe("pending");
+    expect(update).toHaveBeenCalledWith({ transaction_id: null });
+    expect(rpc).not.toHaveBeenCalled();
+  });
   it("completes a confirmed payment with the gateway's own amount", async () => {
     const { result, rpc } = await run(good);
     expect(result).toBe("paid");
