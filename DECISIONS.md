@@ -82,6 +82,12 @@ These are choices made while building Phase 1 autonomously. Each one can be revi
 - **Account search reads all users and filters in memory**, because Supabase Auth has no search. Fine for thousands of accounts; revisit beyond that.
 - **Every change is written to `audit_log`** with the admin as the actor.
 
+## Paid plans
+- **A plan is one paid month of more AI tokens** (`postpilot_plans`, `postpilot_payments`). AI is the only thing metered; scheduling and publishing stay free. Nothing renews by itself, because RupantorPay has no recurring payments.
+- **A paid month has its own token count**, from its start to its end. When it ends, the free allowance counts from that moment, so tokens used on the plan don't eat into it. Paying again adds a month after the current one; a bigger plan starts at once.
+- **RupantorPay's return and webhook are unsigned**, so they only name a transaction. `settlePayment()` asks its verify endpoint, which must say COMPLETED with our payment id in `metadata`; the database then checks the exact amount. A wrong amount becomes `review` and starts nothing.
+- **Prices live in `postpilot_plans`.** Each payment keeps the price and tokens it was sold with.
+
 ## Designed for later phases
 - **Phase 2 (Brand DNA):** `pages_read_engagement` is already requested. Planned: a `brand_profiles` table (workspace_id, social_account_id, tone, language_mix, topics, best_times jsonb, edited_by), filled by a job that reads `/{page}/posts` and insights. The onboarding step "AI আপনার Brand DNA শিখছে…" is already in place.
 - **Phase 3 (AI generation and chat):**
@@ -89,7 +95,6 @@ These are choices made while building Phase 1 autonomously. Each one can be revi
   - Planned tables: `campaigns` (and `posts.campaign_id`), plus `chat_threads` / `chat_messages`.
   - The chat tools `create_campaign`, `edit_post`, `reschedule` and `approve` will reuse the server actions in `src/app/(app)/compose/actions.ts`, refactored into a service layer.
   - The `/chat` placeholder exists.
-- **Phase 4 (billing in BDT):** planned `plans`, `subscriptions` and `usage_events` tables. The publisher's claim step is the natural place to enforce quotas.
 - **Phase 5 (analytics):** store insights snapshots per `fb_post_id`. That column is already saved.
 
 ## Environment notes

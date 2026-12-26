@@ -263,7 +263,11 @@ function ChatPanel(props: {
             <p className="font-display text-xl font-semibold text-fg">হ্যালো {props.firstName}, আজ কী পোস্ট করবেন?</p>
             <p className="mt-1 text-sm text-fg-4">বাংলা, Banglish বা English — যেভাবে সুবিধা লিখুন।</p>
             {props.budget.available && props.budget.remaining <= 0 ? (
-              <p className="notice-error mt-4">এই মাসের AI টোকেন শেষ। {formatReset(props.budget.resetsAt)} থেকে আবার পাবেন। ততক্ষণ ক্যানভাসে নিজে ড্রাফট লিখতে পারবেন।</p>
+              <p className="notice-error mt-4">এই মাসের AI টোকেন শেষ। {formatReset(props.budget.resetsAt)} থেকে আবার পাবেন। ততক্ষণ ক্যানভাসে নিজে ড্রাফট লিখতে পারবেন।{" "}
+              <Link href="/plan" className="font-semibold underline">
+                প্ল্যান দেখুন →
+              </Link>
+            </p>
             ) : !props.aiReady && (
               <p className="notice-info mt-4">
                 AI চ্যাট এখনো চালু হয়নি। সার্ভারে <code className="font-display">GEMINI_API_KEY</code> যোগ করলেই চালু হবে। ততক্ষণ ক্যানভাসে নিজে ড্রাফট লিখতে পারবেন।
