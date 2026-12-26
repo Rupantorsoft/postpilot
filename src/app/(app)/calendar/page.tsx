@@ -142,7 +142,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               const inMonth = d.slice(0, 7) === day.slice(0, 7);
               const items = byDay.get(d) ?? [];
               return (
-                <div key={d} className={`min-h-28 bg-canvas p-2 ${inMonth ? "" : "opacity-40"}`}>
+                <div key={d} className={`min-h-28 bg-canvas p-2 ${inMonth ? "" : "opacity-90"}`}>
                   <div className={`mb-1 text-xs font-display ${d === today ? "inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-400 font-bold text-ink-950" : "text-fg-3"}`}>
                     {toBengaliDigits(Number(d.slice(8)))}
                   </div>

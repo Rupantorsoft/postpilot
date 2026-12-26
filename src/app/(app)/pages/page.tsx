@@ -51,11 +51,11 @@ export default async function PagesPage({ searchParams }: { searchParams: Promis
           )}
         </div>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {pages.map((p) => (
-            <li key={p.id} className="card flex items-center gap-4">
+            <li key={p.id} className="card flex flex-wrap items-center gap-4">
               <PageAvatar name={p.page_name} url={p.page_picture_url} size={48} />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-32 flex-1">
                 <p className="truncate font-semibold text-fg">{p.page_name}</p>
                 {p.token_status === "active" ? (
                   <p className="mt-1 flex items-center gap-1.5 text-sm text-success">
